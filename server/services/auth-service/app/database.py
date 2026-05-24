@@ -4,7 +4,7 @@ from app.config import DATABASE_URL
 async def init_db():
     """Создает базу данных и таблицу users, если их нет"""
     # Подключаемся к стандартной БД, чтобы создать auth_db
-    sys_conn = await asyncpg.connect("postgresql://speaking:speaking@localhost:5432/speaking_admin")
+    sys_conn = await asyncpg.connect("postgresql://speaking:speaking@postgres:5432/speaking_admin")
     
     result = await sys_conn.fetchval("SELECT 1 FROM pg_database WHERE datname = 'auth_db'")
     if not result:

@@ -1,0 +1,56 @@
+version: '3.8'
+
+networks:
+  speaking-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: speaking_postgres_local
+    environment:
+      POSTGRES_USER: speaking
+      POSTGRES_PASSWORD: speaking
+      POSTGRES_DB: speaking_admin
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - speaking-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U speaking -d speaking_admin" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build: ./services/auth-service
+    container_name: speaking_auth_service
+    environment:
+      DATABASE_URL: postgresql://speaking:speaking@postgres:5432/auth_db
+      SECRET_KEY: your-super-secret-key
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - speaking-network
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: speaking_gateway
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8001
+    ports:
+      - "4000:8000"
+    depends_on:
+      - auth-service
+    networks:
+      - speaking-network

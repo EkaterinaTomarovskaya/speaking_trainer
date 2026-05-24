@@ -16,7 +16,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-AUTH_SERVICE_URL = "http://127.0.0.1:8001"
+AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://auth-service:8001")
 
 # Модели для Swagger
 class RegisterRequest(BaseModel):
