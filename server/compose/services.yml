@@ -34,11 +34,22 @@ services:
     hostname: questions-service
     networks:
       - speaking-network
+    environment:
+      QUESTIONS_DATABASE_URL: postgresql://${POSTGRES_USER:-speaking}:${POSTGRES_PASSWORD:-speaking}@postgres:5432/questions_db
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_CONTENT_BUCKET: ${MINIO_CONTENT_BUCKET:-speaking-content-assets}
+    depends_on:
+      questions-db-init:
+        condition: service_completed_successfully
+      question-audio-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3).read()\""
+          "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3).read()\""
         ]
       interval: 10s
       timeout: 5s
