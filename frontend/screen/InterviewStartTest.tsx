@@ -33,7 +33,6 @@ export const InterviewStartTest: React.FC<InterviewStartTestProps> = ({
       <div style={whiteSheetStyle}>
         <div className={styles.card}>
           <div className={styles.countdownBox}>
-            {/* Единственное отличие от InterviewProcess — текст заголовка */}
             <h2 className={styles.title}>Be ready to answer</h2>
             <div className={styles.circleWrapper}>
               <CountdownCircle

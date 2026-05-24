@@ -59,7 +59,7 @@
 .label {
   font-size: 14px;
   font-weight: 600;
-  color: #3b82f6; /* Синий цвет для активных лейблов */
+  color: #3b82f6; /* Синий цвет для активных */
 }
 
 .input {
@@ -118,7 +118,6 @@
   text-decoration: underline;
 }
 
-/* На мобилках делаем отступы чуть меньше */
 @media (max-width: 576px) {
   .authCard {
     padding: 40px 24px;

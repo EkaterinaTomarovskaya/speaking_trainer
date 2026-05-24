@@ -40,7 +40,6 @@
   box-shadow: 10px 0 20px rgba(0, 0, 0, 0.1);
 }
 
-/* Скрыт когда закрыт на мобильном */
 .sidebarContainer[data-hidden="true"] {
   display: none;
 }
@@ -64,12 +63,12 @@
 
 .overlay {
   position: fixed;
-  inset: 0; /* shorthand для top/right/bottom/left: 0 */
+  inset: 0; 
   background-color: rgba(0, 0, 0, 0.3);
   z-index: 1000;
 }
 
-/* Основная область контента */
+/* Основная область */
 .main {
   flex: 1;
   padding: 25px 40px;
@@ -127,7 +126,6 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
 }
 
-/* Адаптивные стили */
 @media (max-width: 1023px) {
   .topContent {
     flex-direction: column;

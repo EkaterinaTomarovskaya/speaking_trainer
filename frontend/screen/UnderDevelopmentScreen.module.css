@@ -19,7 +19,6 @@
   width: 90%;
   text-align: center;
   box-shadow: 0 10px 30px rgba(0,0,0,0.04);
-  /* Анимация появления управляется через data-атрибут */
   opacity: 0;
   transform: translateY(20px);
   transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -30,7 +29,7 @@
   transform: translateY(0);
 }
 
-/* ── Иконка с кольцами ───────────────────────────────────────── */
+/* Иконка с кольцами */
 .iconStage {
   position: relative;
   width: 120px;
@@ -80,7 +79,6 @@
   font-family: 'Unbounded', sans-serif;
 }
 
-/* ── Текст ───────────────────────────────────────────────────── */
 .title {
   font-family: 'Unbounded', sans-serif;
   font-size: 44px;
@@ -113,7 +111,6 @@
   margin-bottom: 40px;
 }
 
-/* ── Точки загрузки ──────────────────────────────────────────── */
 .dots {
   display: flex;
   justify-content: center;
@@ -132,7 +129,7 @@
 .dot:nth-child(2) { animation-delay: 0.2s; }
 .dot:nth-child(3) { animation-delay: 0.4s; }
 
-/* ── Тег "скоро будет готов" ─────────────────────────────────── */
+/* Тег скоро будет готов */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -150,25 +147,4 @@
   height: 6px;
   border-radius: 50%;
   background-color: #467AB6;
-}
-
-/* ── Анимации ────────────────────────────────────────────────── */
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-
-@keyframes spin-reverse {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(-360deg); }
-}
-
-@keyframes pulse-ring {
-  0%, 100% { transform: scale(1);    opacity: 1; }
-  50%       { transform: scale(1.08); opacity: 0.5; }
-}
-
-@keyframes dot-bounce {
-  0%, 80%, 100% { transform: translateY(0); }
-  40%           { transform: translateY(-8px); }
 }

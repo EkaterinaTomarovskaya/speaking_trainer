@@ -90,7 +90,6 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
               </div>
 
               <div className={styles.barTrack}>
-                {/* width и backgroundColor — инлайн, потому что анимируются каждую секунду */}
                 <div
                   className={styles.barFill}
                   style={{

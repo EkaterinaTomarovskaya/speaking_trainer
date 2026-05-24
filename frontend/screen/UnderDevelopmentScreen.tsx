@@ -35,10 +35,6 @@ export const UnderDevelopmentScreen: React.FC<UnderDevelopmentScreenProps> = ({
     };
   }, []);
 
-  // useMemo убран — теперь mounted просто передаётся как data-атрибут в CSS.
-  // CSS сам переключает opacity и transform через .card[data-mounted="true"].
-  // Никакого JS-вычисления стилей не нужно.
-
   const label = TASK_LABELS[taskNumber] ?? `Задание ${taskNumber}`;
   const description = TASK_DESCRIPTIONS[taskNumber] ?? '';
 

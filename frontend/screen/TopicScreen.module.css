@@ -50,7 +50,6 @@
 
 .cardGrid {
   display: grid;
-  /* Значение columns забираем из React через CSS-переменную */
   grid-template-columns: repeat(var(--columns), 1fr);
   gap: 40px;
   align-items: stretch;

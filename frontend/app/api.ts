@@ -1,6 +1,6 @@
 // /frontend/app/api.ts
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://100.79.254.18:4000';
 
 export interface QuestionTopic {
   id: string;

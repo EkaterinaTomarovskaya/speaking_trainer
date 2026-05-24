@@ -44,7 +44,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
       const data = await response.json();
       
-      // Сохраняем полученный access_token в localStorage
       if (data.access_token) {
         localStorage.setItem('token', data.access_token);
       }

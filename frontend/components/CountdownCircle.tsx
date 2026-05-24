@@ -8,10 +8,6 @@ interface CountdownCircleProps {
   colors: ThemeColors;
 }
 
-// Константы снаружи компонента — создаются один раз при загрузке файла.
-// Раньше radius и circumference вычислялись через useMemo внутри компонента,
-// но они никогда не меняются — это фиксированные числа.
-// useMemo на константе — бессмысленная трата памяти.
 const RADIUS = 54;
 const STROKE_WIDTH = 8;
 const SIZE = 120;
@@ -23,9 +19,7 @@ export const CountdownCircle: React.FC<CountdownCircleProps> = ({
   totalSeconds,
   colors,
 }) => {
-  // Единственное что реально зависит от пропсов — offset.
-  // Вычисляем прямо в рендере без useMemo:
-  // это простая арифметика, она быстрее чем накладные расходы useMemo.
+
   const progress = seconds / totalSeconds;
   const offset = CIRCUMFERENCE * (1 - progress);
 
@@ -73,13 +67,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   svg: {
     position: 'absolute',
-    // rotate(-90deg) — чтобы отсчёт начинался сверху, а не справа
-    transform: 'rotate(-90deg)',
+    transform: 'rotate(-90deg)', //отсчет сверху
   },
   number: {
     fontSize: '56px',
     fontWeight: '700',
-    // tabular-nums — цифры одинаковой ширины, число не прыгает при смене
-    fontVariantNumeric: 'tabular-nums',
+    fontVariantNumeric: 'tabular-nums', // для ровного расположения цифр
   },
 };

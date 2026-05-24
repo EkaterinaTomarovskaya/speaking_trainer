@@ -17,6 +17,7 @@ import { UnderDevelopmentScreen } from './UnderDevelopmentScreen';
 import { AuthScreen } from './AuthScreen'; 
 import { RegisterScreen } from './RegisterScreen';
 import styles from './InterviewMainScreen.module.css';
+import { ApiService } from '../app/api'; // Импортируем созданный вами сервис
 
 type Screen = 'topics' | 'mic-check' | 'auth' | 'register' | 'countdown' | 'interview' | 'prepare' | 'starttest' | 'recording' | 'finish';
 
@@ -127,11 +128,31 @@ export default function InterviewMainScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+  const [backendTopics, setBackendTopics] = useState<typeof TOPICS>(TOPICS);
+
   const [columns, setColumns] = useState(3);
   const [isMobile, setIsMobile] = useState(false);
   const [isSmall, setIsSmall] = useState(false);
 
-  // Синхронизация с URL при изменении параметров
+  useEffect(() => {
+    async function loadTopics() {
+      try {
+        const data = await ApiService.getTopics();
+        if (data && data.length > 0) {
+          const mapped = data.map((t) => ({
+            title: t.title,
+            img: '/asserts/default_topic.png',
+            desc: 'EGE Speaking Practice Topic',
+          }));
+          setBackendTopics(mapped);
+        }
+      } catch (error) {
+        console.error('Ошибка запроса тем, используем локальный запасной вариант:', error);
+      }
+    }
+    loadTopics();
+  }, []);
+
   useEffect(() => {
     const step = (searchParams.get('step') as Screen) || 'topics';
     const topic = searchParams.get('topic') || '';
@@ -174,7 +195,6 @@ export default function InterviewMainScreen() {
     };
   }, [currentScreen]);
 
-  // Программный переход между экранами через URL
   const navigateTo = (step: Screen, topic?: string) => {
     const targetTopic = topic !== undefined ? topic : selectedTopic;
     const params = new URLSearchParams({ step, task: activeTask as any }); 
@@ -196,17 +216,16 @@ export default function InterviewMainScreen() {
     }
   }, [router]);
 
-  // Фильтрация тем
+  // Фильтрация тем по поисковому запросу
   const filteredTopics = useMemo(() => {
-    return TOPICS.filter((t) => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
-  }, [searchQuery]);
+    return backendTopics.filter((t) => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
+  }, [searchQuery, backendTopics]);
 
   const noScroll = NO_SCROLL_SCREENS.includes(currentScreen);
   const internalScroll = INTERNAL_SCROLL_SCREENS.includes(currentScreen);
 
   return (
     <div className={styles.pageWrapper} data-no-scroll={noScroll}>
-      {/* ПЕРЕДАЧА ОБРАБОТЧИКА В HEADER */}
       <Header 
         colors={colors} 
         onLoginClick={() => navigateTo('auth')} 
@@ -246,7 +265,7 @@ export default function InterviewMainScreen() {
           data-internal-scroll={internalScroll}
           data-no-scroll={!internalScroll && noScroll}
         >
-          {/* Рендерим auth или register в первую очередь на любом экране */}
+          {/* Рендерим auth или register на любом экране */}
           {currentScreen === 'auth' || currentScreen === 'register' ? (
             renderScreen(currentScreen, {
               selectedTopic,

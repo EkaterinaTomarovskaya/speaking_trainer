@@ -39,7 +39,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          email: login, // Используем как email для бэкенда
+          email: login,
           username: login,
           password: password,
         }),
