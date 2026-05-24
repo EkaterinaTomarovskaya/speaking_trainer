@@ -1,5 +1,5 @@
 'use client';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ThemeColors } from '../theme/colors';
 
 interface CountdownCircleProps {
@@ -8,49 +8,51 @@ interface CountdownCircleProps {
   colors: ThemeColors;
 }
 
-export const CountdownCircle: React.FC<CountdownCircleProps> = ({ 
-  seconds, 
-  totalSeconds, 
-  colors 
-}) => {
-  const radius = 54;
-  const strokeWidth = 8;
-  const size = 120;
-  const center = size / 2;
-  
-  const circumference = useMemo(() => 2 * Math.PI * radius, [radius]);
+// Константы снаружи компонента — создаются один раз при загрузке файла.
+// Раньше radius и circumference вычислялись через useMemo внутри компонента,
+// но они никогда не меняются — это фиксированные числа.
+// useMemo на константе — бессмысленная трата памяти.
+const RADIUS = 54;
+const STROKE_WIDTH = 8;
+const SIZE = 120;
+const CENTER = SIZE / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-  const offset = useMemo(() => {
-    const progress = seconds / totalSeconds;
-    return circumference * (1 - progress);
-  }, [seconds, totalSeconds, circumference]);
+export const CountdownCircle: React.FC<CountdownCircleProps> = ({
+  seconds,
+  totalSeconds,
+  colors,
+}) => {
+  // Единственное что реально зависит от пропсов — offset.
+  // Вычисляем прямо в рендере без useMemo:
+  // это простая арифметика, она быстрее чем накладные расходы useMemo.
+  const progress = seconds / totalSeconds;
+  const offset = CIRCUMFERENCE * (1 - progress);
 
   return (
     <div style={styles.container}>
-      <svg width={size} height={size} style={styles.svg}>
-        {/* Фоновый круг (серый) */}
+      <svg width={SIZE} height={SIZE} style={styles.svg}>
+        {/* Фоновый круг — серый, всегда полный */}
         <circle
-          cx={center}
-          cy={center}
-          r={radius}
+          cx={CENTER}
+          cy={CENTER}
+          r={RADIUS}
           fill="none"
           stroke="#E2E8F0"
-          strokeWidth={strokeWidth}
+          strokeWidth={STROKE_WIDTH}
         />
-        {/* Активный круг (прогресс) */}
+        {/* Активный круг — убывает по мере отсчёта */}
         <circle
-          cx={center}
-          cy={center}
-          r={radius}
+          cx={CENTER}
+          cy={CENTER}
+          r={RADIUS}
           fill="none"
           stroke={colors.button}
-          strokeWidth={strokeWidth}
-          strokeDasharray={circumference}
+          strokeWidth={STROKE_WIDTH}
+          strokeDasharray={CIRCUMFERENCE}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          style={{
-            transition: 'stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1)',
-          }}
+          style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1)' }}
         />
       </svg>
       <span style={{ ...styles.number, color: colors.button }}>
@@ -71,11 +73,13 @@ const styles: Record<string, React.CSSProperties> = {
   },
   svg: {
     position: 'absolute',
+    // rotate(-90deg) — чтобы отсчёт начинался сверху, а не справа
     transform: 'rotate(-90deg)',
   },
   number: {
     fontSize: '56px',
     fontWeight: '700',
+    // tabular-nums — цифры одинаковой ширины, число не прыгает при смене
     fontVariantNumeric: 'tabular-nums',
-  }
+  },
 };

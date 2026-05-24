@@ -2,55 +2,32 @@
 
 import React, { memo } from 'react';
 import { ThemeColors } from '../theme/colors';
+import s from './SearchSection.module.css';
 
 interface SearchSectionProps {
   colors: ThemeColors;
-  isMobile: boolean;
   value: string;
   onChange: (val: string) => void;
 }
 
-const SearchSectionComponent: React.FC<SearchSectionProps> = ({ colors, isMobile, value, onChange }) => {
+const SearchSectionComponent: React.FC<SearchSectionProps> = ({ colors, value, onChange }) => {
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-      width: '100%',
-      maxWidth: isMobile ? '100%' : '350px',
-      marginTop: isMobile ? '0' : '6px',
-      flexShrink: 1,
-    }}>
+    <div className={s.container}>
       <input 
         type="text" 
         placeholder="Поиск по темам..." 
         value={value || ''} 
         onChange={(e) => onChange(e.target.value)}
-        style={{
-          flex: 1,
-          height: isMobile ? '44px' : '52px',
-          backgroundColor: '#FFFFFF',
-          borderRadius: '16px 0 0 16px',
-          border: `1px solid ${colors.headerBg}`,
-          padding: '0 15px', 
-          outline: 'none', 
-          fontSize: '16px',
-          minWidth: 0,
-        }} 
+        className={s.input}
+        style={{ border: `1px solid ${colors.headerBg}` }} 
       />
-      <div style={{
-        backgroundColor: colors.headerBg,
-        width: isMobile ? '44px' : '52px',
-        height: isMobile ? '44px' : '52px',
-        borderRadius: '0 16px 16px 0',
-        border: `1px solid ${colors.headerBg}`,
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        cursor: 'pointer',
-        flexShrink: 0,
-        boxShadow: '0 4px 10px rgba(74, 144, 226, 0.15)',
-      }}>
+      <div 
+        className={s.iconBox}
+        style={{ 
+          backgroundColor: colors.headerBg, 
+          border: `1px solid ${colors.headerBg}` 
+        }}
+      >
         <SearchIcon size={26} color="white" />
       </div>
     </div>

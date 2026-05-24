@@ -1,0 +1,52 @@
+.container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 350px;
+  margin-top: 6px;
+  flex-shrink: 1;
+}
+
+.input {
+  flex: 1;
+  height: 52px;
+  background-color: #FFFFFF;
+  border-radius: 16px 0 0 16px;
+  border: 1px solid var(--header-bg);
+  padding: 0 15px; 
+  outline: none; 
+  font-size: 16px;
+  min-width: 0;
+}
+
+.iconBox {
+  background-color: var(--header-bg);
+  width: 52px;
+  height: 52px;
+  border-radius: 0 16px 16px 0;
+  border: 1px solid var(--header-bg);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(74, 144, 226, 0.15);
+}
+
+/* Адаптив строго по условиям твоего isMobile */
+@media (max-width: 768px) {
+  .container {
+    max-width: 100%;
+    margin-top: 0;
+  }
+  
+  .input {
+    height: 44px;
+  }
+  
+  .iconBox {
+    width: 44px;
+    height: 44px;
+  }
+}

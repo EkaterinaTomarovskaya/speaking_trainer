@@ -1,0 +1,36 @@
+.topContent {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.h1 {
+  font-size: 44px;
+  color: #1D3551;
+  margin: 0;
+  font-weight: 700;
+}
+
+.subtitle {
+  color: #467AB6;
+  font-size: 20px;
+  font-weight: 500;
+  margin-top: 10px;
+}
+
+.subtitle[data-custom-color="true"] {
+  color: var(--subtitle-color);
+}
+
+@media (max-width: 1023px) {
+  .h1 { font-size: 32px; }
+}
+
+@media (max-width: 599px) {
+  .h1 { font-size: 24px; }
+  .subtitle { font-size: 14px; }
+  .topContent { margin-bottom: 15px; }
+}

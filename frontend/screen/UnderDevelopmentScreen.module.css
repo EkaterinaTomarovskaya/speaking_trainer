@@ -1,0 +1,174 @@
+.wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.card {
+  position: relative;
+  z-index: 2;
+  background-color: #F1F8FF;
+  border-radius: 24px;
+  padding: 60px 40px;
+  max-width: 600px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.04);
+  /* Анимация появления управляется через data-атрибут */
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.card[data-mounted="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── Иконка с кольцами ───────────────────────────────────────── */
+.iconStage {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 30px;
+}
+
+.ringOuter {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(70, 122, 182, 0.25);
+  animation: spin-slow 12s linear infinite;
+}
+
+.ringInner {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 1px dashed rgba(29, 53, 81, 0.15);
+  animation: spin-reverse 8s linear infinite;
+}
+
+.ringPulse {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 1px solid rgba(70, 122, 182, 0.2);
+  animation: pulse-ring 3s ease-in-out infinite;
+}
+
+.iconCore {
+  position: absolute;
+  inset: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1D3551 0%, #467AB6 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 25px rgba(29, 53, 81, 0.2);
+}
+
+.iconEmoji {
+  font-size: 20px;
+  color: #fff;
+  font-weight: bold;
+  font-family: 'Unbounded', sans-serif;
+}
+
+/* ── Текст ───────────────────────────────────────────────────── */
+.title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 44px;
+  font-weight: 700;
+  color: #1D3551;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.subtitle {
+  font-family: 'Mulish', sans-serif;
+  font-size: 20px;
+  color: #467AB6;
+  font-weight: 500;
+  margin-top: 10px;
+  margin-bottom: 30px;
+}
+
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(70,122,182,0.2), transparent);
+  margin: 0 auto 30px;
+  width: 60%;
+}
+
+.desc {
+  font-size: 16px;
+  color: #64748B;
+  line-height: 1.6;
+  margin-bottom: 40px;
+}
+
+/* ── Точки загрузки ──────────────────────────────────────────── */
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #467AB6;
+  animation: dot-bounce 1.4s infinite;
+}
+
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+
+/* ── Тег "скоро будет готов" ─────────────────────────────────── */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(29,53,81,0.05);
+  border-radius: 30px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1D3551;
+}
+
+.tagDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #467AB6;
+}
+
+/* ── Анимации ────────────────────────────────────────────────── */
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes spin-reverse {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(-360deg); }
+}
+
+@keyframes pulse-ring {
+  0%, 100% { transform: scale(1);    opacity: 1; }
+  50%       { transform: scale(1.08); opacity: 0.5; }
+}
+
+@keyframes dot-bounce {
+  0%, 80%, 100% { transform: translateY(0); }
+  40%           { transform: translateY(-8px); }
+}

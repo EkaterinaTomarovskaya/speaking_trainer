@@ -1,29 +1,25 @@
 'use client';
-
 import React from 'react';
 import { ThemeColors } from '../theme/colors';
+import styles from './header.module.css';
 
 interface HeaderProps {
   colors: ThemeColors;
+  onLoginClick: () => void;
+  onRegisterClick: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ colors }) => {
+export const Header: React.FC<HeaderProps> = ({ colors, onLoginClick, onRegisterClick }) => {
   return (
-    <header style={{
-      backgroundColor: colors.headerBg,
-      color: '#FFF',
-      padding: '12px 40px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      width: '100%',
-      boxSizing: 'border-box',
-    }}>
-      <div style={{ fontSize: '24px', fontWeight: 'bold' }}>Logo :)</div>
-      <div style={{ display: 'flex', gap: '30px', fontSize: '15px', fontWeight: 'bold' }}>
-        <span style={{ cursor: 'pointer' }}>Войти</span>
-        <span style={{ cursor: 'pointer' }}>Регистрация</span>
-      </div>
+    <header
+      className={styles.header}
+      style={{ '--header-bg': colors.headerBg } as React.CSSProperties}
+    >
+      <div className={styles.logo}>Logo :)</div>
+      <nav className={styles.nav}>
+        <button className={styles.navLink} onClick={onLoginClick}>Войти</button>
+        <button className={styles.navLink} onClick={onRegisterClick}>Регистрация</button>
+      </nav>
     </header>
   );
 };

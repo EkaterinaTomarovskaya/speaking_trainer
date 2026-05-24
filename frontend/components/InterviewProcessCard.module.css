@@ -1,0 +1,129 @@
+.screenWrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.whiteSheet {
+  background-color: #F1F8FF;
+  border-radius: 24px;
+  padding: 40px;
+}
+.taskCard {
+  background-color: #ffffff;
+  border-radius: 24px;
+  padding: 40px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+  border: 1px solid rgba(0,0,0,0.03);
+  font-family: system-ui, sans-serif;
+}
+.taskContent {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 60px;
+}
+.badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.textContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.taskTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #334155;
+}
+.taskDescription {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+  color: #475569;
+}
+.controlsRow {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.progressBarWrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background-color: #2C3E50;
+  border-radius: 10px;
+  overflow: hidden;
+  height: 44px;
+  border: 1px solid #1a2b3c;
+}
+.statusLabel {
+  color: #fff;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  border-right: 1px solid rgba(255,255,255,0.15);
+  height: 100%;
+}
+.micIcon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.preparationText {
+  font-size: 14px;
+  font-weight: 600;
+}
+.barBackground {
+  flex: 1;
+  height: 100%;
+  background-color: #D8E6F5;
+  position: relative;
+}
+.barFill {
+  height: 100%;
+  background-color: #467AB6;
+  transition: width 1s linear;
+}
+.timer {
+  padding: 0 16px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  font-family: monospace;
+  min-width: 64px;
+  text-align: right;
+  border-left: 1px solid rgba(255,255,255,0.15);
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+.actionBtn {
+  padding: 10px 20px;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: opacity 0.2s ease;
+}
+.actionBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+.actionBtn:not(:disabled):hover {
+  opacity: 0.9;
+}
