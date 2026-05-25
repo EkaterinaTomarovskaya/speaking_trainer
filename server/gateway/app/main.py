@@ -2,6 +2,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.answers import answers_router
 from app.api.auth import auth_router
 from app.api.questions import questions_router
 from app.settings import get_settings
@@ -26,6 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(answers_router)
 app.include_router(auth_router)
 app.include_router(questions_router)
 
@@ -57,13 +59,15 @@ async def check_service(url: str) -> dict:
 
 @app.get("/api/status")
 async def status():
+    answers_status = await check_service(settings.answers_service_url)
     auth_status = await check_service(settings.auth_service_url)
     questions_status = await check_service(settings.questions_service_url)
 
     return {
-        "ready": auth_status["ok"] and questions_status["ok"],
+        "ready": answers_status["ok"] and auth_status["ok"] and questions_status["ok"],
         "service": "api-gateway",
         "dependencies": {
+            "answers-service": answers_status,
             "auth-service": auth_status,
             "questions-service": questions_status,
         },

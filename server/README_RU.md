@@ -2,7 +2,7 @@
 
 Backend workspace для проекта Speaking Trainer.
 
-Сервер постепенно строится как легкая микросервисная система на FastAPI, PostgreSQL, Kafka и MinIO. Текущий рабочий срез уже включает авторизацию и материалы заданий: `gateway` отдает публичное HTTP API, `auth-service` владеет пользователями и JWT, `questions-service` читает метаданные из `questions_db`, а аудио заданий хранится в MinIO.
+Сервер постепенно строится как легкая микросервисная система на FastAPI, PostgreSQL, Kafka и MinIO. Текущий рабочий срез уже включает авторизацию, материалы заданий и загрузку ответов: `gateway` отдает публичное HTTP API, `auth-service` владеет пользователями и JWT, `questions-service` читает метаданные из `questions_db`, `answers-service` хранит metadata голосовых ответов в `answers_db`, а аудиофайлы лежат в MinIO.
 
 ## Документация
 
@@ -18,6 +18,7 @@ Backend workspace для проекта Speaking Trainer.
 - Отдельные логические базы Postgres: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - `auth-service` с регистрацией, логином, JWT и получением текущего пользователя.
 - `questions-service` с темами, metadata question sets и interview-аудио.
+- `answers-service` с загрузкой голосового ответа в MinIO и metadata в `answers_db`.
 - MinIO buckets для материалов заданий и будущих ответов пользователей.
 - Kafka topics для будущей фоновой обработки ответов.
 - `gateway` как единственная публичная HTTP-точка входа для frontend.
@@ -25,7 +26,6 @@ Backend workspace для проекта Speaking Trainer.
 
 Пока не реализовано:
 
-- Answers service.
 - AI feedback service.
 - Полноценные миграции.
 - Kafka publish/consume в коде приложений.
@@ -36,6 +36,7 @@ Backend workspace для проекта Speaking Trainer.
 - `gateway` - публичное HTTP API для frontend.
 - `auth-service` - владеет регистрацией, логином, JWT и профилем пользователя.
 - `questions-service` - владеет метаданными заданий и доступом к аудио заданий.
+- `answers-service` - владеет metadata ответов и MinIO object keys аудиоответов.
 - `postgres` - локальный Postgres-контейнер с отдельными логическими БД.
 - `minio` - S3-compatible object storage для файлов заданий и ответов.
 - `kafka` - асинхронная шина событий для будущей обработки ответов.
@@ -71,6 +72,35 @@ Authorization: Bearer <access_token>
 ```
 
 Внутренний `auth-service` владеет таблицей `auth_db.users`. Frontend не должен ходить в `auth-service` напрямую.
+
+## Public Answers API
+
+Frontend должен загружать голосовые ответы только через gateway:
+
+```text
+POST /api/answers
+GET  /api/answers/{answer_id}
+```
+
+`POST /api/answers` принимает `multipart/form-data`:
+
+```text
+audio: file
+question_set_id: string
+question_id: string, optional
+transcription: string, optional
+```
+
+Если есть `Authorization: Bearer <access_token>`, gateway определяет пользователя через `auth-service`.
+Для локального MVP без auth gateway использует `X-Dev-User-Id` или `dev-user`.
+
+Аудио ответа хранится в bucket `speaking-user-answers` по object key вида:
+
+```text
+users/{user_id}/answers/{answer_id}/audio.webm
+```
+
+`answers_db.answers` хранит только metadata: id ответа, user namespace, question set, optional question id, object key, content type, размер, transcription, status и дату создания.
 
 ## Public Question API
 
@@ -112,6 +142,12 @@ tools/seed/questions_seed.sql
 
 ```text
 tools/seed/auth_schema.sql
+```
+
+Локальный init базы ответов:
+
+```text
+tools/seed/answers_schema.sql
 ```
 
 ## Границы сервисов

@@ -9,13 +9,13 @@ Backend строится как легкая микросервисная сис
 - `gateway` - единая публичная HTTP-точка входа для frontend.
 - `auth-service` - регистрация, логин, JWT, профиль пользователя.
 - `questions-service` - темы ЕГЭ speaking, metadata question sets и interview-аудио.
+- `answers-service` - загрузка голосовых ответов, metadata ответов, MinIO object keys.
 - `postgres` - один локальный контейнер Postgres с отдельными логическими БД под сервисы.
 - `minio` - S3-compatible object storage для файлов заданий и будущих ответов.
 - `kafka` - асинхронная шина событий для будущей обработки ответов.
 
 Планируются:
 
-- `answers-service` - попытки ответов, metadata загруженного аудио, ключи объектов MinIO.
 - `ai-feedback-service` - AI-фидбек, оценивание, обработка транскриптов.
 
 ## Структура директорий
@@ -34,7 +34,7 @@ server/
   services/
     auth-service/          # Пользователи и авторизация.
     questions-service/     # Каталог заданий и аудио вопросов.
-    answers-service/       # Ответы пользователей, пока план.
+    answers-service/       # Ответы пользователей и metadata аудиозаписей.
     ai-feedback-service/   # AI-фидбек, пока план.
 
   tools/
@@ -75,7 +75,14 @@ GET /api/questions/{question_set_id}
 GET /api/questions/{question_set_id}/audio
 ```
 
-`GET /api/status` проверяет readiness внутренних `auth-service` и `questions-service`.
+Публичные answers endpoints:
+
+```text
+POST /api/answers
+GET  /api/answers/{answer_id}
+```
+
+`GET /api/status` проверяет readiness внутренних `auth-service`, `questions-service` и `answers-service`.
 
 ## Хранение файлов
 
@@ -96,6 +103,22 @@ frontend
   -> MinIO question audio
 ```
 
+Для ответов пользователей:
+
+```text
+frontend
+  -> gateway
+  -> answers-service
+  -> answers_db metadata
+  -> MinIO user answer audio
+```
+
+На MVP для пользовательских ответов используется один bucket `speaking-user-answers`, а разделение по пользователям делается через object key namespace:
+
+```text
+users/{user_id}/answers/{answer_id}/audio.webm
+```
+
 `questions_db` хранит `audio_object_key` явно. Это лучше, чем собирать путь к файлу в коде из SHA-256: позже разные типы заданий смогут использовать разные layouts в MinIO без переписывания repository-слоя.
 
 Gateway стримит аудио из `questions-service`, а не загружает весь MP3 в память перед ответом.
@@ -106,7 +129,8 @@ Gateway стримит аудио из `questions-service`, а не загруж
 
 - `/health/live` - процесс приложения жив.
 - `/health/ready` у `auth-service` - доступна `auth_db`.
-- `/health/ready` у `questions-service` - доступны Postgres и MinIO bucket.
+- `/health/ready` у `questions-service` - доступны Postgres и MinIO content bucket.
+- `/health/ready` у `answers-service` - доступны Postgres и MinIO answers bucket.
 - `/api/status` у gateway - показывает готовность внутренних зависимостей.
 
 ## Асинхронный flow

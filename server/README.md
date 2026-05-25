@@ -2,7 +2,7 @@
 
 Backend workspace for the Speaking Trainer project.
 
-The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth and question materials: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, and question audio is stored in MinIO.
+The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth, question materials, and answer uploads: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, `answers-service` stores voice answer metadata in `answers_db`, and audio files are stored in MinIO.
 
 ## Documentation
 
@@ -22,6 +22,7 @@ Implemented locally:
 - `gateway` as the only public HTTP entrypoint for the frontend.
 - `auth-service` with registration, login, JWT, and current-user profile endpoints.
 - `questions-service` with topic, question-set metadata, and interview audio endpoints.
+- `answers-service` with voice answer upload to MinIO and metadata persistence in `answers_db`.
 - Separate local schema and seed SQL for question metadata.
 - Seed tooling for local MP3 upload into MinIO.
 - Local seed audio init image, so the audio import container does not install Python packages at runtime.
@@ -29,7 +30,6 @@ Implemented locally:
 
 Not implemented yet:
 
-- Answers service.
 - AI feedback service.
 - Real migrations.
 - Kafka event publishing/consuming in application code.
@@ -40,13 +40,13 @@ Not implemented yet:
 - `gateway` - public HTTP API for the frontend.
 - `auth-service` - owns registration, login, JWT, and user profile data.
 - `questions-service` - owns question metadata and question audio access.
+- `answers-service` - owns answer metadata and user answer audio object keys.
 - `postgres` - local Postgres container with separate logical databases.
 - `minio` - S3-compatible object storage for question and answer files.
 - `kafka` - async event bus for future answer processing.
 
 Planned later:
 
-- `answers-service` - answer attempts, audio upload metadata, MinIO object keys.
 - `ai-feedback-service` - AI-based feedback and scoring for uploaded answers.
 
 ## Public Auth API
@@ -75,6 +75,35 @@ Authorization: Bearer <access_token>
 ```
 
 The internal auth service owns `auth_db.users`. The frontend must not call `auth-service` directly.
+
+## Public Answers API
+
+Frontend should upload voice answers only through the gateway:
+
+```text
+POST /api/answers
+GET  /api/answers/{answer_id}
+```
+
+`POST /api/answers` accepts `multipart/form-data`:
+
+```text
+audio: file
+question_set_id: string
+question_id: string, optional
+transcription: string, optional
+```
+
+If `Authorization: Bearer <access_token>` is present, gateway resolves the user through `auth-service`.
+For local MVP without auth, gateway falls back to `X-Dev-User-Id` or `dev-user`.
+
+Answer audio is stored in the `speaking-user-answers` bucket using an object key like:
+
+```text
+users/{user_id}/answers/{answer_id}/audio.webm
+```
+
+`answers_db.answers` stores metadata only: answer id, user namespace, question set, optional question id, object key, content type, size, transcription, status, and creation time.
 
 ## Public Question API
 
@@ -115,6 +144,12 @@ The local auth database init is:
 
 ```text
 tools/seed/auth_schema.sql
+```
+
+The local answers database init is:
+
+```text
+tools/seed/answers_schema.sql
 ```
 
 ## Service Boundaries

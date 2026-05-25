@@ -13,7 +13,7 @@
 
 ## Текущий этап
 
-Текущий рабочий срез уже закрывает инфраструктуру, questions-service и базовый auth-service:
+Текущий рабочий срез уже закрывает инфраструктуру, questions-service, базовый auth-service и MVP answers-service:
 
 - Postgres DB: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - Kafka topics: `answer.uploaded`, `feedback.created`.
@@ -21,16 +21,18 @@
 - Gateway endpoints для auth, тем, question sets и interview-аудио.
 - `auth-service`, который читает/пишет `auth_db.users` и выдает JWT.
 - `questions-service`, который читает `questions_db` и отдает аудио из MinIO.
-- Отдельные `auth_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
+- `answers-service`, который кладет аудиоответы в MinIO и пишет metadata в `answers_db.answers`.
+- Отдельные `auth_schema.sql`, `answers_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
 - Seed audio init-контейнер для загрузки MP3 в MinIO.
 - Readiness healthchecks:
   - `auth-service`: Postgres auth DB.
   - `questions-service`: Postgres questions DB + MinIO bucket.
+  - `answers-service`: Postgres answers DB + MinIO answers bucket.
   - `gateway`: внутренние зависимости через `/api/status`.
 
-Следующий практический шаг: `answers-service`.
+Следующий практический шаг: связать `answers-service` с Kafka/outbox или начать `ai-feedback-service` stub.
 
-Минимальный MVP для него:
+Минимальный MVP для answers-service:
 
 - `POST /api/answers` или `POST /api/answers/{answer_id}/audio` через gateway.
 - Принимать аудиозапись с frontend как multipart upload.
