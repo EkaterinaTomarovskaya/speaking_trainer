@@ -1,32 +1,43 @@
-# Порядок Реализации
+# Порядок реализации
 
 Рекомендуемый порядок следующих шагов:
 
 1. Добавить минимальные Docker Compose-файлы для Postgres, Kafka, MinIO и сети.
 2. Добавить init-скрипты для логических БД, Kafka topics и MinIO buckets.
 3. Добавить skeleton gateway с `GET /health` и `GET /api/status`.
-4. Добавлять сервисы по одному, начиная с `questions-service`.
-5. Добавить seed/import tooling, когда источник контента будет финализирован.
-6. Добавить `answers-service` с метаданными загрузки в MinIO.
+4. Добавить `questions-service` и подключить frontend к interview-аудио через gateway.
+5. Добавить `auth-service` и публичные `/api/auth/*` endpoints через gateway.
+6. Добавить `answers-service` с загрузкой аудиоответа в MinIO и metadata в `answers_db`.
 7. Добавить Kafka-событие `answer.uploaded`.
 8. Добавить `ai-feedback-service` как stub consumer.
 
-## Текущий Этап
+## Текущий этап
 
-Текущий рабочий срез уже вышел за пункт 2 и частично закрывает `questions-service`:
+Текущий рабочий срез уже закрывает инфраструктуру, questions-service и базовый auth-service:
 
 - Postgres DB: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - Kafka topics: `answer.uploaded`, `feedback.created`.
 - MinIO buckets: `speaking-content-assets`, `speaking-user-answers`.
-- Gateway endpoints для тем, question sets и interview-аудио.
+- Gateway endpoints для auth, тем, question sets и interview-аудио.
+- `auth-service`, который читает/пишет `auth_db.users` и выдает JWT.
 - `questions-service`, который читает `questions_db` и отдает аудио из MinIO.
-- Отдельные `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
+- Отдельные `auth_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
 - Seed audio init-контейнер для загрузки MP3 в MinIO.
-- Readiness healthcheck для `questions-service`: Postgres + MinIO bucket.
-- Gateway `/api/status`, который проверяет готовность внутреннего сервиса.
+- Readiness healthchecks:
+  - `auth-service`: Postgres auth DB.
+  - `questions-service`: Postgres questions DB + MinIO bucket.
+  - `gateway`: внутренние зависимости через `/api/status`.
 
-Следующий практический шаг: подключить frontend к gateway endpoints без прямого доступа к MinIO, Postgres или внутренним сервисам.
+Следующий практический шаг: `answers-service`.
+
+Минимальный MVP для него:
+
+- `POST /api/answers` или `POST /api/answers/{answer_id}/audio` через gateway.
+- Принимать аудиозапись с frontend как multipart upload.
+- Сохранять файл в MinIO bucket `speaking-user-answers`.
+- В `answers_db` хранить metadata: `answer_id`, `user_id`, `question_set_id`, `audio_object_key`, `status`, `transcription`.
+- На первом этапе не делать отдельный bucket на каждого пользователя. Достаточно одного bucket и object key вида `users/{user_id}/answers/{answer_id}/audio.webm`.
 
 ## Принцип
 
-Двигаемся маленькими шагами: сначала инфраструктурный каркас, потом один минимальный сервис, затем связь между сервисами. Общие helpers и contracts добавляем только когда появляется реальная потребность, а не заранее.
+Двигаемся маленькими шагами: сначала инфраструктурный каркас, потом один рабочий сервис, затем связь между сервисами. Общие helpers и contracts добавляем только когда появляется реальная потребность, а не заранее.

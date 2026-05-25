@@ -2,7 +2,7 @@
 
 Backend workspace for the Speaking Trainer project.
 
-The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice is focused on question materials: the gateway exposes public HTTP endpoints, `questions-service` reads metadata from `questions_db`, and question audio is stored in MinIO.
+The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth and question materials: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, and question audio is stored in MinIO.
 
 ## Documentation
 
@@ -20,6 +20,7 @@ Implemented locally:
 - MinIO buckets for content assets and future user answers.
 - Kafka topics for future answer processing.
 - `gateway` as the only public HTTP entrypoint for the frontend.
+- `auth-service` with registration, login, JWT, and current-user profile endpoints.
 - `questions-service` with topic, question-set metadata, and interview audio endpoints.
 - Separate local schema and seed SQL for question metadata.
 - Seed tooling for local MP3 upload into MinIO.
@@ -28,7 +29,6 @@ Implemented locally:
 
 Not implemented yet:
 
-- Auth service.
 - Answers service.
 - AI feedback service.
 - Real migrations.
@@ -38,6 +38,7 @@ Not implemented yet:
 ## Runtime Components
 
 - `gateway` - public HTTP API for the frontend.
+- `auth-service` - owns registration, login, JWT, and user profile data.
 - `questions-service` - owns question metadata and question audio access.
 - `postgres` - local Postgres container with separate logical databases.
 - `minio` - S3-compatible object storage for question and answer files.
@@ -45,9 +46,35 @@ Not implemented yet:
 
 Planned later:
 
-- `auth-service` - registration, login, JWT, user profile.
 - `answers-service` - answer attempts, audio upload metadata, MinIO object keys.
 - `ai-feedback-service` - AI-based feedback and scoring for uploaded answers.
+
+## Public Auth API
+
+Frontend should call auth only through the gateway:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+GET  /api/auth/me
+```
+
+`POST /api/auth/register` and `POST /api/auth/login` return a bearer JWT:
+
+```json
+{
+  "access_token": "...",
+  "token_type": "bearer"
+}
+```
+
+`GET /api/auth/me` expects:
+
+```text
+Authorization: Bearer <access_token>
+```
+
+The internal auth service owns `auth_db.users`. The frontend must not call `auth-service` directly.
 
 ## Public Question API
 
@@ -65,7 +92,7 @@ GET /api/questions/{question_set_id}/audio
 
 Text questions and full transcripts are stored in the database but are intentionally not returned to the frontend in the current interview-audio flow.
 Question audio is streamed through the gateway; the gateway does not load the whole MP3 into memory before responding.
-`GET /api/status` checks the readiness of the internal questions service.
+`GET /api/status` checks the readiness of the internal auth and questions services.
 
 ## Local Content
 
@@ -82,6 +109,12 @@ The local question database init runs schema first and seed data second:
 ```text
 tools/seed/questions_schema.sql
 tools/seed/questions_seed.sql
+```
+
+The local auth database init is:
+
+```text
+tools/seed/auth_schema.sql
 ```
 
 ## Service Boundaries

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 class Settings:
     client_origins: list[str]
     client_origin_regex: str | None
+    auth_service_url: str
     questions_service_url: str
 
 
@@ -21,6 +22,10 @@ def get_settings() -> Settings:
         client_origin_regex=os.getenv(
             "CLIENT_ORIGIN_REGEX",
             r"^https?://(localhost|127\.0\.0\.1|100\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$|^https://[a-zA-Z0-9.-]+\.ts\.net$",
+        ),
+        auth_service_url=os.getenv(
+            "AUTH_SERVICE_URL",
+            "http://auth-service:8000",
         ),
         questions_service_url=os.getenv(
             "QUESTIONS_SERVICE_URL",

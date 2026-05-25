@@ -70,6 +70,27 @@ services:
         condition: service_healthy
     restart: "no"
 
+  auth-db-init:
+    image: postgres:16
+    container_name: speaking_auth_db_init
+    networks:
+      - speaking-network
+    volumes:
+      - ../tools/seed/auth_schema.sql:/seed/auth_schema.sql:ro
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-speaking}
+      POSTGRES_USER: ${POSTGRES_USER:-speaking}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        psql -h postgres -U "$${POSTGRES_USER}" -d speaking_admin -f /seed/auth_schema.sql
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   question-audio-init:
     build:
       context: ../tools/seed
