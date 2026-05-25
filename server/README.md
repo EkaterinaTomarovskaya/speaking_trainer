@@ -9,6 +9,7 @@ The server is being built as a lightweight microservice system with FastAPI, Pos
 - [Russian overview](README_RU.md)
 - [Architecture](docs/architecture_RU.md)
 - [Implementation order](docs/implementation_order_RU.md)
+- [Tailscale local access](docs/tailscale_local_access_RU.md)
 
 ## Current State
 

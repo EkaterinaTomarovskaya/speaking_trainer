@@ -18,7 +18,8 @@ settings = get_settings()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.client_origin],
+    allow_origins=settings.client_origins,
+    allow_origin_regex=settings.client_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

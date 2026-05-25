@@ -8,6 +8,7 @@ Backend workspace для проекта Speaking Trainer.
 
 - [Архитектура](docs/architecture_RU.md)
 - [Порядок реализации](docs/implementation_order_RU.md)
+- [Доступ через Tailscale](docs/tailscale_local_access_RU.md)
 
 ## Текущее состояние
 
