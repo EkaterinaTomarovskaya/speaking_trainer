@@ -1,70 +1,92 @@
 # Архитектура Server
 
-Backend планируется как легкая микросервисная система. На первом этапе намеренно не добавляем тяжелые production-компоненты: Consul, gRPC, KeyDB, Tarantool, Ansible, Kafka Connect и OpenSearch.
+Backend строится как легкая микросервисная система. На первом этапе намеренно не добавляем тяжелые production-компоненты: Consul, gRPC, KeyDB, Tarantool, Ansible, Kafka Connect и OpenSearch.
 
-## Планируемые Компоненты
+## Компоненты
+
+Уже реализованы:
 
 - `gateway` - единая публичная HTTP-точка входа для frontend.
-- `auth-service` - регистрация, авторизация, JWT, профиль пользователя.
-- `questions-service` - темы ЕГЭ speaking, intro и interview questions.
-- `answers-service` - попытки ответов, метаданные загруженного аудио, ключи объектов MinIO.
-- `ai-feedback-service` - AI-фидбек и оценивание загруженных ответов.
-- `postgres` - один локальный контейнер Postgres с отдельными логическими БД под каждый сервис.
-- `kafka` - асинхронная шина событий для обработки ответов.
-- `minio` - S3-compatible object storage для файлов заданий и ответов пользователей.
+- `auth-service` - регистрация, логин, JWT, профиль пользователя.
+- `questions-service` - темы ЕГЭ speaking, metadata question sets и interview-аудио.
+- `postgres` - один локальный контейнер Postgres с отдельными логическими БД под сервисы.
+- `minio` - S3-compatible object storage для файлов заданий и будущих ответов.
+- `kafka` - асинхронная шина событий для будущей обработки ответов.
 
-## Структура Директорий
+Планируются:
+
+- `answers-service` - попытки ответов, metadata загруженного аудио, ключи объектов MinIO.
+- `ai-feedback-service` - AI-фидбек, оценивание, обработка транскриптов.
+
+## Структура директорий
 
 ```text
 server/
   compose/                 # Docker Compose-фрагменты.
-    infrastructure.yml     # MinIO и другая инфраструктура.
+    infrastructure.yml     # MinIO.
     messaging.yml          # Kafka.
     databases.yml          # Postgres.
     init.yml               # Одноразовые init-контейнеры.
-    init/                  # SQL и будущие init-скрипты.
+    init/                  # SQL для первичного init Postgres volume.
 
   gateway/                 # Публичный API gateway.
 
   services/
     auth-service/          # Пользователи и авторизация.
-    questions-service/     # Каталог вопросов.
-    answers-service/       # Ответы пользователей и метаданные аудио.
-    ai-feedback-service/   # AI-фидбек, оценивание, обработка транскриптов.
-
-  packages/
-    common/                # Общие helper'ы, только когда появится реальное дублирование.
-    contracts/             # Общие API/event-контракты.
+    questions-service/     # Каталог заданий и аудио вопросов.
+    answers-service/       # Ответы пользователей, пока план.
+    ai-feedback-service/   # AI-фидбек, пока план.
 
   tools/
-    seed/                  # Будущие инструменты импорта данных.
+    seed/                  # Локальные schema/seed/import инструменты.
 ```
 
-## Границы Сервисов
+## Границы сервисов
 
-Каждый сервис должен владеть своими данными и не ходить напрямую в БД другого сервиса.
+Каждый сервис владеет своими данными и не ходит напрямую в БД другого сервиса.
 
-Планируемые базы:
+Базы:
 
-- `auth_db`
-- `questions_db`
-- `answers_db`
-- `ai_feedback_db`
+- `auth_db` - пользователи и данные авторизации.
+- `questions_db` - темы, question sets, текстовые вопросы, таймкоды и object keys аудио заданий.
+- `answers_db` - будущие ответы пользователей.
+- `ai_feedback_db` - будущие результаты AI-фидбека.
 
-`answers-service` и `ai-feedback-service` не должны использовать одну общую БД. Сервис ответов владеет метаданными загруженных ответов, а сервис AI-фидбека владеет результатами оценивания.
+В локальной разработке это один Postgres-контейнер, но логически базы разделены. Это удобно для MVP и не ломает будущий переход к разным Postgres-инстансам.
 
-## Хранение Файлов
+## Gateway
+
+Frontend должен ходить только в `gateway`.
+
+Публичные auth endpoints:
+
+```text
+POST /api/auth/register
+POST /api/auth/login
+GET  /api/auth/me
+```
+
+Публичные question endpoints:
+
+```text
+GET /api/questions/topics
+GET /api/questions/sets
+GET /api/questions/{question_set_id}
+GET /api/questions/{question_set_id}/audio
+```
+
+`GET /api/status` проверяет readiness внутренних `auth-service` и `questions-service`.
+
+## Хранение файлов
 
 MinIO используется как файловое хранилище. Postgres хранит только метаданные и object keys.
 
-Планируемые buckets:
+Buckets:
 
 - `speaking-content-assets` - файлы заданий: аудио, картинки и будущие материалы разных типов заданий.
-- `speaking-user-answers` - аудиоответы пользователей.
+- `speaking-user-answers` - будущие аудиоответы пользователей.
 
-Так материалы заданий и приватные ответы пользователей разделены логически и по правам доступа. Это важно для масштабирования: сейчас разбираем interview, но позже у разных заданий могут появиться картинки, аудио, дополнительные условия и другие assets.
-
-Для текущего локального этапа реализован только interview-audio flow:
+Для текущего локального этапа реализован interview-audio flow:
 
 ```text
 frontend
@@ -78,15 +100,20 @@ frontend
 
 Gateway стримит аудио из `questions-service`, а не загружает весь MP3 в память перед ответом.
 
+## Healthchecks
+
 Для локального этапа healthchecks разделены по смыслу:
 
 - `/health/live` - процесс приложения жив.
+- `/health/ready` у `auth-service` - доступна `auth_db`.
 - `/health/ready` у `questions-service` - доступны Postgres и MinIO bucket.
 - `/api/status` у gateway - показывает готовность внутренних зависимостей.
 
-## Асинхронный Flow
+## Асинхронный flow
 
 Kafka планируется только для фоновой обработки, а не для обычных frontend CRUD-запросов.
+
+Планируемый flow:
 
 ```text
 frontend
