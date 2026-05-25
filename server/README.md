@@ -2,64 +2,91 @@
 
 Backend workspace for the Speaking Trainer project.
 
-The directory currently contains only a microservice structure scaffold. Runtime code, Docker Compose files, database migrations, and event contracts will be added step by step.
+The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice is focused on question materials: the gateway exposes public HTTP endpoints, `questions-service` reads metadata from `questions_db`, and question audio is stored in MinIO.
 
 ## Documentation
 
 - [Russian overview](README_RU.md)
 - [Architecture](docs/architecture_RU.md)
 - [Implementation order](docs/implementation_order_RU.md)
+- [Tailscale local access](docs/tailscale_local_access_RU.md)
 
 ## Current State
 
-Only the base folder structure is prepared. Most implementation files are intentionally absent until the corresponding part is built.
-The current server directory is intentionally only a **microservice structure scaffold**. Service code, Docker Compose files, database migrations, and Kafka contracts will be added step by step.
+Implemented locally:
 
-## Target Architecture
+- Docker Compose fragments for Postgres, Kafka, MinIO, init containers, gateway, and questions service.
+- Separate logical Postgres databases: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
+- MinIO buckets for content assets and future user answers.
+- Kafka topics for future answer processing.
+- `gateway` as the only public HTTP entrypoint for the frontend.
+- `questions-service` with topic, question-set metadata, and interview audio endpoints.
+- Separate local schema and seed SQL for question metadata.
+- Seed tooling for local MP3 upload into MinIO.
+- Local seed audio init image, so the audio import container does not install Python packages at runtime.
+- FastAPI OpenAPI docs at `http://localhost:4000/docs`.
 
-The backend is planned as a lightweight microservice system. The first stage intentionally avoids heavier production pieces such as Consul, gRPC, KeyDB, Tarantool, Ansible, Kafka Connect, and OpenSearch.
+Not implemented yet:
 
-Planned runtime components:
+- Auth service.
+- Answers service.
+- AI feedback service.
+- Real migrations.
+- Kafka event publishing/consuming in application code.
+- Frontend integration with the new gateway endpoints.
 
-- `gateway` - single public HTTP entrypoint for the frontend.
+## Runtime Components
+
+- `gateway` - public HTTP API for the frontend.
+- `questions-service` - owns question metadata and question audio access.
+- `postgres` - local Postgres container with separate logical databases.
+- `minio` - S3-compatible object storage for question and answer files.
+- `kafka` - async event bus for future answer processing.
+
+Planned later:
+
 - `auth-service` - registration, login, JWT, user profile.
-- `questions-service` - EGE speaking topics, intros, and interview questions.
 - `answers-service` - answer attempts, audio upload metadata, MinIO object keys.
 - `ai-feedback-service` - AI-based feedback and scoring for uploaded answers.
-- `postgres` - one local Postgres container with separate logical databases per service.
-- `kafka` - async event bus for answer processing.
-- `minio` - S3-compatible object storage for audio files.
 
-## Directory Layout
+## Public Question API
+
+Frontend should call only the gateway:
 
 ```text
-server/
-  compose/                 # Future Docker Compose fragments.
-    infrastructure/        # MinIO and other infrastructure pieces when needed.
-    kafka/                 # Kafka local configuration.
-    init/                  # One-shot init scripts.
+GET /health
+GET /health/live
+GET /api/status
+GET /api/questions/topics
+GET /api/questions/sets
+GET /api/questions/{question_set_id}
+GET /api/questions/{question_set_id}/audio
+```
 
-  gateway/                 # Public API gateway.
+Text questions and full transcripts are stored in the database but are intentionally not returned to the frontend in the current interview-audio flow.
+Question audio is streamed through the gateway; the gateway does not load the whole MP3 into memory before responding.
+`GET /api/status` checks the readiness of the internal questions service.
 
-  services/
-    auth-service/          # Users and auth.
-    questions-service/     # Question catalog and seed import target.
-    answers-service/       # User answers and audio metadata.
-    ai-feedback-service/   # AI feedback, scoring, transcript-related processing.
+## Local Content
 
-  packages/
-    common/                # Shared helpers, only when real duplication appears.
-    contracts/             # Shared API/event contracts.
+Local MP3 files are not committed to git. Configure the seed audio directory through:
 
-  tools/
-    seed/                  # Future data import utilities.
+```text
+QUESTION_AUDIO_SOURCE_DIR=../question-audio
+```
 
-  src/                     # Existing legacy/simple server scaffold.
+The seed upload stores audio in MinIO using SHA-256 based object keys. PostgreSQL stores metadata only.
+`questions_db` stores the MinIO object key explicitly, so future task types can point to different asset layouts without changing repository code.
+The local question database init runs schema first and seed data second:
+
+```text
+tools/seed/questions_schema.sql
+tools/seed/questions_seed.sql
 ```
 
 ## Service Boundaries
 
-Each service should own its data and avoid direct access to another service database.
+Each service should own its own database and avoid direct reads from another service database.
 
 Planned databases:
 
@@ -68,39 +95,4 @@ Planned databases:
 - `answers_db`
 - `ai_feedback_db`
 
-`answers-service` and `ai-feedback-service` should not share one database. The answers service owns uploaded answer metadata; the feedback service owns AI evaluation results.
-
-## Async Flow
-
-Kafka is planned only for background processing, not for ordinary frontend CRUD requests.
-
-Expected event flow:
-
-```text
-frontend
-  -> gateway
-  -> answers-service
-  -> MinIO audio upload
-  -> Kafka: answer.uploaded
-  -> ai-feedback-service
-  -> Kafka: feedback.created
-```
-
-HTTP remains the public request/response API. Kafka is for slow or retryable work such as transcription, scoring, and AI feedback generation.
-
-## Implementation Order
-
-Recommended next steps:
-
-1. Add minimal Docker Compose files for Postgres, Kafka, MinIO, and the network.
-2. Add init scripts for logical databases, Kafka topics, and MinIO bucket.
-3. Add the gateway skeleton with `GET /health` and `GET /api/status`.
-4. Add one service at a time, starting with `questions-service`.
-5. Add seed/import tooling when the content source is finalized.
-6. Add `answers-service` with MinIO upload metadata.
-7. Add Kafka `answer.uploaded`.
-8. Add `ai-feedback-service` as a stub consumer.
-
-## Current State
-
-Only the folder structure is prepared. Most files are intentionally absent until the corresponding part is implemented.
+Kafka is planned for background work only. Ordinary frontend CRUD requests remain HTTP through the gateway.

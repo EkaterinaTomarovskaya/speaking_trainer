@@ -46,3 +46,46 @@ services:
       minio:
         condition: service_started
     restart: "no"
+
+  questions-db-init:
+    image: postgres:16
+    container_name: speaking_questions_db_init
+    networks:
+      - speaking-network
+    volumes:
+      - ../tools/seed/questions_schema.sql:/seed/questions_schema.sql:ro
+      - ../tools/seed/questions_seed.sql:/seed/questions_seed.sql:ro
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-speaking}
+      POSTGRES_USER: ${POSTGRES_USER:-speaking}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        psql -h postgres -U "$${POSTGRES_USER}" -d speaking_admin -f /seed/questions_schema.sql
+        psql -h postgres -U "$${POSTGRES_USER}" -d speaking_admin -f /seed/questions_seed.sql
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  question-audio-init:
+    build:
+      context: ../tools/seed
+      dockerfile: audio-init.Dockerfile
+    container_name: speaking_question_audio_init
+    networks:
+      - speaking-network
+    volumes:
+      - ${QUESTION_AUDIO_SOURCE_DIR:-../question-audio}:/seed/question-audio:ro
+      - ../tools/seed/questions_audio_transcripts.json:/seed/questions_audio_transcripts.json:ro
+    environment:
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_CONTENT_BUCKET: ${MINIO_CONTENT_BUCKET:-speaking-content-assets}
+    depends_on:
+      minio:
+        condition: service_started
+    restart: "no"
