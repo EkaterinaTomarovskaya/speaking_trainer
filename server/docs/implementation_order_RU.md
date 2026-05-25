@@ -13,11 +13,19 @@
 
 ## Текущий Этап
 
-Пункт 2 готовит инфраструктуру для будущих сервисов:
+Текущий рабочий срез уже вышел за пункт 2 и частично закрывает `questions-service`:
 
 - Postgres DB: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - Kafka topics: `answer.uploaded`, `feedback.created`.
 - MinIO buckets: `speaking-content-assets`, `speaking-user-answers`.
+- Gateway endpoints для тем, question sets и interview-аудио.
+- `questions-service`, который читает `questions_db` и отдает аудио из MinIO.
+- Отдельные `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
+- Seed audio init-контейнер для загрузки MP3 в MinIO.
+- Readiness healthcheck для `questions-service`: Postgres + MinIO bucket.
+- Gateway `/api/status`, который проверяет готовность внутреннего сервиса.
+
+Следующий практический шаг: подключить frontend к gateway endpoints без прямого доступа к MinIO, Postgres или внутренним сервисам.
 
 ## Принцип
 

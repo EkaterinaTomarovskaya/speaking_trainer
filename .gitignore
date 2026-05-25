@@ -2,6 +2,11 @@
 node_modules/
 frontend/node_modules/
 server/node_modules/
+.codex-deps/
+.venv/
+server/.venv/
+__pycache__/
+*.py[cod]
 
 # builds
 frontend/.next/
@@ -29,6 +34,12 @@ yarn-error.log*
 frontend-dev.log
 server-dev.log
 .npm-cache/
+
+# local learning/content assets
+question-audio/
+server/question-audio/
+аудио александрова/
+*.mp3
 
 # system/editor
 .idea/
