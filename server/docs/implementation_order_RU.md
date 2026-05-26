@@ -8,7 +8,7 @@
 4. Добавить `questions-service` и подключить frontend к interview-аудио через gateway.
 5. Добавить `auth-service` и публичные `/api/auth/*` endpoints через gateway.
 6. Добавить `answers-service` с загрузкой аудиоответа в MinIO и metadata в `answers_db`.
-7. Добавить Kafka-событие `answer.uploaded`.
+7. Добавить outbox и Kafka-событие `answer.uploaded`.
 8. Добавить `ai-feedback-service` как stub consumer.
 
 ## Текущий этап
@@ -22,6 +22,7 @@
 - `auth-service`, который читает/пишет `auth_db.users` и выдает JWT.
 - `questions-service`, который читает `questions_db` и отдает аудио из MinIO.
 - `answers-service`, который кладет аудиоответы в MinIO и пишет metadata в `answers_db.answers`.
+- `answers-service` outbox publisher, который отправляет `answer.uploaded` в Kafka.
 - Отдельные `auth_schema.sql`, `answers_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
 - Seed audio init-контейнер для загрузки MP3 в MinIO.
 - Readiness healthchecks:

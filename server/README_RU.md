@@ -19,6 +19,7 @@ Backend workspace для проекта Speaking Trainer.
 - `auth-service` с регистрацией, логином, JWT и получением текущего пользователя.
 - `questions-service` с темами, metadata question sets и interview-аудио.
 - `answers-service` с загрузкой голосового ответа в MinIO и metadata в `answers_db`.
+- `answers-service` outbox publisher для Kafka-событий `answer.uploaded`.
 - MinIO buckets для материалов заданий и будущих ответов пользователей.
 - Kafka topics для будущей фоновой обработки ответов.
 - `gateway` как единственная публичная HTTP-точка входа для frontend.
@@ -101,6 +102,8 @@ users/{user_id}/answers/{answer_id}/audio.webm
 ```
 
 `answers_db.answers` хранит только metadata: id ответа, user namespace, question set, optional question id, object key, content type, размер, transcription, status и дату создания.
+
+После сохранения metadata ответа `answers-service` в той же транзакции пишет событие `answer.uploaded` в `answers_db.outbox_events`. Фоновый publisher отправляет неопубликованные события в Kafka topic `answer.uploaded` и помечает их как опубликованные.
 
 ## Public Question API
 

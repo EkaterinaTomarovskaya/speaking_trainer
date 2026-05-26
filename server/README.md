@@ -23,6 +23,7 @@ Implemented locally:
 - `auth-service` with registration, login, JWT, and current-user profile endpoints.
 - `questions-service` with topic, question-set metadata, and interview audio endpoints.
 - `answers-service` with voice answer upload to MinIO and metadata persistence in `answers_db`.
+- `answers-service` outbox publisher for Kafka `answer.uploaded` events.
 - Separate local schema and seed SQL for question metadata.
 - Seed tooling for local MP3 upload into MinIO.
 - Local seed audio init image, so the audio import container does not install Python packages at runtime.
@@ -104,6 +105,8 @@ users/{user_id}/answers/{answer_id}/audio.webm
 ```
 
 `answers_db.answers` stores metadata only: answer id, user namespace, question set, optional question id, object key, content type, size, transcription, status, and creation time.
+
+After answer metadata is saved, `answers-service` writes an `answer.uploaded` event into `answers_db.outbox_events` in the same database transaction. A background publisher sends unpublished outbox events to Kafka topic `answer.uploaded` and marks them as published.
 
 ## Public Question API
 

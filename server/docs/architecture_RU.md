@@ -9,7 +9,7 @@ Backend строится как легкая микросервисная сис
 - `gateway` - единая публичная HTTP-точка входа для frontend.
 - `auth-service` - регистрация, логин, JWT, профиль пользователя.
 - `questions-service` - темы ЕГЭ speaking, metadata question sets и interview-аудио.
-- `answers-service` - загрузка голосовых ответов, metadata ответов, MinIO object keys.
+- `answers-service` - загрузка голосовых ответов, metadata ответов, MinIO object keys, outbox для Kafka-событий.
 - `postgres` - один локальный контейнер Postgres с отдельными логическими БД под сервисы.
 - `minio` - S3-compatible object storage для файлов заданий и будущих ответов.
 - `kafka` - асинхронная шина событий для будущей обработки ответов.
@@ -111,6 +111,8 @@ frontend
   -> answers-service
   -> answers_db metadata
   -> MinIO user answer audio
+  -> answers_db outbox_events
+  -> Kafka answer.uploaded
 ```
 
 На MVP для пользовательских ответов используется один bucket `speaking-user-answers`, а разделение по пользователям делается через object key namespace:
@@ -150,3 +152,5 @@ frontend
 ```
 
 HTTP остается публичным request/response API. Kafka нужна для медленной или повторяемой фоновой работы: транскрибации, оценивания и генерации AI-фидбека.
+
+Для надежности `answers-service` не публикует событие только "из памяти" после upload. Он сначала сохраняет ответ и событие в `answers_db` в одной транзакции, затем фоновый publisher отправляет outbox-события в Kafka. Если Kafka временно недоступна, событие остается в БД и будет опубликовано позже.

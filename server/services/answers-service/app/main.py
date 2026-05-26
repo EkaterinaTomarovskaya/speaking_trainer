@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.api.answers import answers_router
 from app.infrastructure.answers_repository import check_database
+from app.infrastructure.outbox_publisher import OutboxPublisher
 from app.infrastructure.storage import check_answers_bucket
 
 app = FastAPI(
@@ -14,6 +15,17 @@ app = FastAPI(
 )
 
 app.include_router(answers_router)
+outbox_publisher = OutboxPublisher()
+
+
+@app.on_event("startup")
+def startup() -> None:
+    outbox_publisher.start()
+
+
+@app.on_event("shutdown")
+def shutdown() -> None:
+    outbox_publisher.stop()
 
 
 @app.get("/health")

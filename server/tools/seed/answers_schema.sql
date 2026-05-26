@@ -26,3 +26,24 @@ CREATE INDEX IF NOT EXISTS answers_user_id_created_at_idx
 
 CREATE INDEX IF NOT EXISTS answers_question_set_id_idx
     ON answers(question_set_id);
+
+CREATE TABLE IF NOT EXISTS outbox_events (
+    id UUID PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    aggregate_type TEXT NOT NULL,
+    aggregate_id UUID NOT NULL,
+    topic TEXT NOT NULL,
+    message_key TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    published_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS outbox_events_unpublished_idx
+    ON outbox_events(created_at)
+    WHERE published_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS outbox_events_aggregate_idx
+    ON outbox_events(aggregate_type, aggregate_id);

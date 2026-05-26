@@ -72,12 +72,18 @@ services:
     environment:
       ANSWERS_DATABASE_URL: postgresql://${POSTGRES_USER:-speaking}:${POSTGRES_PASSWORD:-speaking}@postgres:5432/answers_db
       ANSWERS_MAX_UPLOAD_MB: ${ANSWERS_MAX_UPLOAD_MB:-50}
+      ANSWERS_OUTBOX_POLL_INTERVAL_SECONDS: ${ANSWERS_OUTBOX_POLL_INTERVAL_SECONDS:-2}
+      ANSWERS_OUTBOX_PUBLISHER_ENABLED: ${ANSWERS_OUTBOX_PUBLISHER_ENABLED:-true}
+      KAFKA_ANSWER_UPLOADED_TOPIC: ${KAFKA_ANSWER_UPLOADED_TOPIC:-answer.uploaded}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
       MINIO_ANSWERS_BUCKET: ${MINIO_ANSWERS_BUCKET:-speaking-user-answers}
     depends_on:
       answers-db-init:
+        condition: service_completed_successfully
+      kafka-topics-init:
         condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
