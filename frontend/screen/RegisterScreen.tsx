@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ThemeColors } from '../theme/colors';
 import { whiteSheetStyle } from './ScreenHeader';
 import s from './RegisterScreen.module.css';
+import { ApiService } from '../api/api';
 
 interface RegisterScreenProps {
   colors: ThemeColors;
@@ -22,41 +23,29 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!login || !password || !confirmPassword) return;
-    
-    if (password !== confirmPassword) {
-      alert('Пароли не совпадают!');
-      return;
-    }
+  e.preventDefault();
+  if (!login || !password || !confirmPassword) return;
 
+  if (password !== confirmPassword) {
+    alert('Пароли не совпадают!');
+    return;
+  }
+
+  try {
+    setLoading(true);
+    await ApiService.register({
+      username: login,
+      password,
+      confirm_password: confirmPassword,
+    });
+
+    onRegisterSuccess();
+  } catch (err: any) {
+    alert(err.message || 'Не удалось зарегистрироваться');
+  } finally {
     setLoading(false);
-    try {
-      setLoading(true);
-      const response = await fetch('http://localhost:8000/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: login,
-          username: login,
-          password: password,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || 'Ошибка при регистрации');
-      }
-
-      onRegisterSuccess();
-    } catch (err: any) {
-      alert(err.message || 'Не удалось зарегистрироваться');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }
+};
 
   return (
     <div style={whiteSheetStyle}>

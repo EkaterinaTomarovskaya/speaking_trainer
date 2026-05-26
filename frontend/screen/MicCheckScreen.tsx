@@ -3,6 +3,7 @@ import React, { memo, useState, useEffect, useRef, useCallback } from 'react';
 import { ThemeColors } from '../theme/colors';
 import { TOPICS } from '../theme/topics';
 import { ScreenHeader } from './ScreenHeader';
+import { ApiService } from '../api/api';
 import s from './MicCheckScreen.module.css';
 
 interface MicCheckScreenProps {
@@ -13,6 +14,7 @@ interface MicCheckScreenProps {
   onSuccess?: () => void;
 }
 interface TopicData {
+  id?: string;
   title: string;
   desc: string;
   img: string | { src: string };
@@ -39,15 +41,15 @@ function useMic() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      
+
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       const ctx = new AudioCtx();
       audioContextRef.current = ctx;
-      
+
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       ctx.createMediaStreamSource(stream).connect(analyser);
-      
+
       const data = new Uint8Array(analyser.frequencyBinCount);
       const tick = () => {
         analyser.getByteFrequencyData(data);
@@ -68,7 +70,7 @@ function useMic() {
 }
 
 const TopicItem = memo<{
-  topic: TopicData; 
+  topic: TopicData;
   isSelected: boolean;
   colors: ThemeColors;
   onClick: () => void;
@@ -117,6 +119,31 @@ export const MicCheckScreen: React.FC<MicCheckScreenProps> = ({
   const topicRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
 
+  const [topics, setTopics] = useState<TopicData[]>(TOPICS);
+
+  useEffect(() => {
+    async function loadTopics() {
+      try {
+        const data = await ApiService.getTopics();
+
+        if (data.length > 0) {
+          const mappedTopics: TopicData[] = data.map((topic) => ({
+            id: topic.id,
+            title: topic.title,
+            desc: 'EGE Speaking Practice Topic',
+            img: `/asserts/topics/${topic.id}.png`,
+          }));
+
+          setTopics(mappedTopics);
+        }
+      } catch (error) {
+        console.error('Ошибка загрузки тем для MicCheckScreen:', error);
+      }
+    }
+
+    loadTopics();
+  }, []);
+
   useEffect(() => {
     if (!selectedTopicTitle) return;
     const timer = setTimeout(() => {
@@ -129,7 +156,7 @@ export const MicCheckScreen: React.FC<MicCheckScreenProps> = ({
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [selectedTopicTitle]);
+  }, [selectedTopicTitle, topics]);
 
   const handleContinue = useCallback(() => {
     mic.stop();
@@ -145,33 +172,45 @@ export const MicCheckScreen: React.FC<MicCheckScreenProps> = ({
       <div className={s.layout}>
         <div className={s.mainZone}>
           <div className={s.sheet}>
-            <div className={s.alertCard} style={{ backgroundColor: colors.cardBg, borderColor: colors.border }}>
+            <div
+              className={s.alertCard}
+              style={{ backgroundColor: colors.cardBg, borderColor: colors.border }}
+            >
               <p className={s.alertText} style={{ color: colors.titleText }}>
                 Сейчас приложение запросит{' '}
-                <span className={s.highlight} style={{ color: colors.activeText }}>доступ к микрофону</span>.
+                <span className={s.highlight} style={{ color: colors.activeText }}>
+                  доступ к микрофону
+                </span>
+                .
                 <br />
                 Пожалуйста,{' '}
-                <span className={s.highlight} style={{ color: colors.activeText }}>разрешите</span> использование в
-                появившемся окне браузера — это необходимо для записи устных ответов.
+                <span className={s.highlight} style={{ color: colors.activeText }}>
+                  разрешите
+                </span>{' '}
+                использование в появившемся окне браузера — это необходимо для записи
+                устных ответов.
               </p>
 
               <div className={s.viz}>
                 <div className={s.vizHeader}>
                   <span className={s.vizStatus} style={{ color: colors.titleText }}>
-                    {mic.status === 'success' ? 'Микрофон активен' : 'Ожидание подключения...'}
+                    {mic.status === 'success'
+                      ? 'Микрофон активен'
+                      : 'Ожидание подключения...'}
                   </span>
                   {mic.status === 'success' && (
                     <span style={{ color: colors.activeText }}>Говорите!</span>
                   )}
                 </div>
                 <div className={s.track}>
-                  <div 
-                    className={s.fill} 
+                  <div
+                    className={s.fill}
                     style={{
                       width: barWidth,
                       backgroundColor: colors.activeText,
-                      boxShadow: mic.volume > 10 ? `0 0 10px ${colors.activeText}88` : 'none',
-                    }} 
+                      boxShadow:
+                        mic.volume > 10 ? `0 0 10px ${colors.activeText}88` : 'none',
+                    }}
                   />
                 </div>
               </div>
@@ -183,24 +222,37 @@ export const MicCheckScreen: React.FC<MicCheckScreenProps> = ({
                   onClick={mic.status === 'success' ? handleContinue : mic.request}
                   disabled={mic.status === 'requesting'}
                 >
-                  {mic.status === 'requesting' ? 'Ожидание...' : mic.status === 'success' ? 'Продолжить' : 'Понятно'}
+                  {mic.status === 'requesting'
+                    ? 'Ожидание...'
+                    : mic.status === 'success'
+                      ? 'Продолжить'
+                      : 'Понятно'}
                 </button>
               </div>
             </div>
 
-            <button onClick={onBack} className={s.backBtn} style={{ color: colors.mutedText }}>
+            <button
+              onClick={onBack}
+              className={s.backBtn}
+              style={{ color: colors.mutedText }}
+            >
               ← Вернуться к выбору тем
             </button>
           </div>
         </div>
 
         <aside className={s.sidebar}>
-          <h4 className={s.sidebarTitle} style={{ color: colors.titleText }}>Все темы задания 3. Interview:</h4>
+          <h4 className={s.sidebarTitle} style={{ color: colors.titleText }}>
+            Все темы задания 3. Interview:
+          </h4>
+
           <div className={s.scrollContainer} ref={scrollAreaRef}>
-            {TOPICS.map((topic) => (
+            {topics.map((topic) => (
               <div
-                key={topic.title}
-                ref={(el) => { topicRefs.current[topic.title] = el; }}
+                key={topic.id || topic.title}
+                ref={(el) => {
+                  topicRefs.current[topic.title] = el;
+                }}
               >
                 <TopicItem
                   topic={topic}
