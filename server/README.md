@@ -2,7 +2,7 @@
 
 Backend workspace for the Speaking Trainer project.
 
-The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth, question materials, answer uploads, and stub AI feedback: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, `answers-service` stores voice answer metadata in `answers_db`, `ai-feedback-service` stores feedback metadata in `ai_feedback_db`, and audio files are stored in MinIO.
+The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth, question materials, answer uploads, and rubric-based AI feedback: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, `answers-service` stores voice answer metadata in `answers_db`, `ai-feedback-service` stores feedback metadata in `ai_feedback_db`, and audio files are stored in MinIO.
 
 ## Documentation
 
@@ -24,7 +24,7 @@ Implemented locally:
 - `questions-service` with topic, question-set metadata, and interview audio endpoints.
 - `answers-service` with voice answer upload to MinIO and metadata persistence in `answers_db`.
 - `answers-service` outbox publisher for Kafka `answer.uploaded` events.
-- `ai-feedback-service` with Kafka consumer for `answer.uploaded`, stub feedback persistence in `ai_feedback_db`, and outbox publisher for `feedback.created`.
+- `ai-feedback-service` with Kafka consumer for `answer.uploaded`, EGE interview rubric feedback persistence in `ai_feedback_db`, and outbox publisher for `feedback.created`.
 - Separate local schema and seed SQL for question metadata.
 - Seed tooling for local MP3 upload into MinIO.
 - Local seed audio init image, so the audio import container does not install Python packages at runtime.
@@ -32,7 +32,7 @@ Implemented locally:
 
 Not implemented yet:
 
-- Real AI/STT feedback provider.
+- Real STT provider for server-side transcription.
 - Real migrations.
 - Frontend integration with the new gateway endpoints.
 
@@ -113,7 +113,47 @@ Frontend should read generated feedback only through the gateway:
 GET /api/feedback/answers/{answer_id}
 ```
 
-`ai-feedback-service` currently creates local stub feedback after it consumes `answer.uploaded` from Kafka. The result is stored in `ai_feedback_db.feedback`. The service also writes a `feedback.created` event into `ai_feedback_db.outbox_events`; a background publisher sends it to Kafka topic `feedback.created`.
+`ai-feedback-service` creates rubric-based feedback after it consumes `answer.uploaded` from Kafka. It fetches answer metadata from `answers-service`, fetches question text from `questions-service`, evaluates the answer by EGE interview criteria, and stores the result in `ai_feedback_db.feedback`.
+
+The public feedback response is shaped for the frontend:
+
+```json
+{
+  "answer_id": "uuid",
+  "question_id": "audio_001_216725_q1",
+  "question_number": 1,
+  "question_text": "Is it easy for you to make friends?",
+  "transcription": "Actually, it depends on the situation...",
+  "total_score": 8,
+  "max_score": 10,
+  "criteria": {
+    "communication": {
+      "title": "Решение коммуникативной задачи (РКЗ)",
+      "score": 3,
+      "max_score": 4,
+      "comment": "Ответ по теме, но можно добавить больше конкретики."
+    },
+    "organization": {
+      "title": "Организация высказывания",
+      "score": 1,
+      "max_score": 1,
+      "comment": "Ответ логичный и связный."
+    },
+    "language": {
+      "title": "Языковое оформление",
+      "score": 4,
+      "max_score": 5,
+      "comment": "Язык в целом понятен, есть небольшие ошибки."
+    }
+  },
+  "recommendations": [
+    "Добавьте конкретный пример.",
+    "Используйте связки: because, also, for example."
+  ]
+}
+```
+
+If `AI_FEEDBACK_OPENAI_API_KEY` is set, the service calls OpenAI with a strict JSON schema. Without the key, local development still works through a deterministic rubric fallback. The service also writes a `feedback.created` event into `ai_feedback_db.outbox_events`; a background publisher sends it to Kafka topic `feedback.created`.
 
 If feedback is not ready yet, the gateway returns `404`.
 

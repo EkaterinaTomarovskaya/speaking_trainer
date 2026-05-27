@@ -12,7 +12,7 @@ feedback_router = APIRouter(tags=["feedback"])
     "/feedback/answers/{answer_id}",
     response_model=FeedbackResponse,
     summary="Get feedback for answer",
-    description="Returns AI feedback metadata for a previously uploaded answer.",
+    description="Returns rubric-based EGE interview feedback for a previously uploaded answer.",
 )
 def get_feedback_for_answer(answer_id: UUID):
     feedback = get_feedback_by_answer_id(answer_id)

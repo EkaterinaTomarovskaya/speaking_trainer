@@ -116,14 +116,23 @@ services:
       AI_FEEDBACK_KAFKA_CONSUMER_GROUP: ${AI_FEEDBACK_KAFKA_CONSUMER_GROUP:-ai-feedback-service}
       AI_FEEDBACK_OUTBOX_POLL_INTERVAL_SECONDS: ${AI_FEEDBACK_OUTBOX_POLL_INTERVAL_SECONDS:-2}
       AI_FEEDBACK_OUTBOX_PUBLISHER_ENABLED: ${AI_FEEDBACK_OUTBOX_PUBLISHER_ENABLED:-true}
+      AI_FEEDBACK_OPENAI_API_KEY: ${AI_FEEDBACK_OPENAI_API_KEY:-}
+      AI_FEEDBACK_OPENAI_MODEL: ${AI_FEEDBACK_OPENAI_MODEL:-gpt-4.1-mini}
+      AI_FEEDBACK_OPENAI_TIMEOUT_SECONDS: ${AI_FEEDBACK_OPENAI_TIMEOUT_SECONDS:-30}
+      ANSWERS_SERVICE_URL: "http://answers-service:8000"
+      QUESTIONS_SERVICE_URL: "http://questions-service:8000"
       KAFKA_ANSWER_UPLOADED_TOPIC: ${KAFKA_ANSWER_UPLOADED_TOPIC:-answer.uploaded}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_FEEDBACK_CREATED_TOPIC: ${KAFKA_FEEDBACK_CREATED_TOPIC:-feedback.created}
     depends_on:
+      answers-service:
+        condition: service_healthy
       ai-feedback-db-init:
         condition: service_completed_successfully
       kafka-topics-init:
         condition: service_completed_successfully
+      questions-service:
+        condition: service_healthy
     healthcheck:
       test:
         [

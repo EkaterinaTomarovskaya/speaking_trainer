@@ -10,7 +10,7 @@ Backend строится как легкая микросервисная сис
 - `auth-service` - регистрация, логин, JWT, профиль пользователя.
 - `questions-service` - темы ЕГЭ speaking, metadata question sets и interview-аудио.
 - `answers-service` - загрузка голосовых ответов, metadata ответов, MinIO object keys, outbox для Kafka-событий.
-- `ai-feedback-service` - Kafka consumer для `answer.uploaded`, stub feedback, `ai_feedback_db` и outbox для `feedback.created`.
+- `ai-feedback-service` - Kafka consumer для `answer.uploaded`, оценка ответа по критериям ЕГЭ, `ai_feedback_db` и outbox для `feedback.created`.
 - `postgres` - один локальный контейнер Postgres с отдельными логическими БД под сервисы.
 - `minio` - S3-compatible object storage для файлов заданий и будущих ответов.
 - `kafka` - асинхронная шина событий для обработки ответов.
@@ -32,7 +32,7 @@ server/
     auth-service/          # Пользователи и авторизация.
     questions-service/     # Каталог заданий и аудио вопросов.
     answers-service/       # Ответы пользователей и metadata аудиозаписей.
-    ai-feedback-service/   # Stub AI-фидбек и будущая оценка ответов.
+    ai-feedback-service/   # AI-фидбек и оценка ответов по критериям ЕГЭ.
 
   tools/
     seed/                  # Локальные schema/seed/import инструменты.
@@ -117,6 +117,8 @@ frontend
   -> answers_db outbox_events
   -> Kafka answer.uploaded
   -> ai-feedback-service
+  -> answers-service answer metadata
+  -> questions-service question text
   -> ai_feedback_db feedback
   -> ai_feedback_db outbox_events
   -> Kafka feedback.created
@@ -163,4 +165,4 @@ HTTP остается публичным request/response API. Kafka нужна 
 
 Для надежности `answers-service` не публикует событие только "из памяти" после upload. Он сначала сохраняет ответ и событие в `answers_db` в одной транзакции, затем фоновый publisher отправляет outbox-события в Kafka. Если Kafka временно недоступна, событие остается в БД и будет опубликовано позже.
 
-`ai-feedback-service` работает так же: после обработки `answer.uploaded` он сохраняет feedback и событие `feedback.created` в `ai_feedback_db` в одной транзакции, а отдельный publisher доставляет событие в Kafka.
+`ai-feedback-service` работает так же: после обработки `answer.uploaded` он получает контекст через HTTP у `answers-service` и `questions-service`, сохраняет feedback и событие `feedback.created` в `ai_feedback_db` в одной транзакции, а отдельный publisher доставляет событие в Kafka.

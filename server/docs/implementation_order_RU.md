@@ -9,12 +9,12 @@
 5. Добавить `auth-service` и публичные `/api/auth/*` endpoints через gateway.
 6. Добавить `answers-service` с загрузкой аудиоответа в MinIO и metadata в `answers_db`.
 7. Добавить outbox и Kafka-событие `answer.uploaded`.
-8. Добавить `ai-feedback-service` как stub consumer.
-9. Подключить реальный AI/STT-провайдер отдельным решением.
+8. Добавить `ai-feedback-service` как consumer для оценки ответов.
+9. Подключить реальный STT-провайдер отдельным решением.
 
 ## Текущий этап
 
-Текущий рабочий срез уже закрывает инфраструктуру, questions-service, базовый auth-service, MVP answers-service и stub ai-feedback-service:
+Текущий рабочий срез уже закрывает инфраструктуру, questions-service, базовый auth-service, MVP answers-service и ai-feedback-service:
 
 - Postgres DB: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - Kafka topics: `answer.uploaded`, `feedback.created`.
@@ -24,7 +24,7 @@
 - `questions-service`, который читает `questions_db` и отдает аудио из MinIO.
 - `answers-service`, который кладет аудиоответы в MinIO и пишет metadata в `answers_db.answers`.
 - `answers-service` outbox publisher, который отправляет `answer.uploaded` в Kafka.
-- `ai-feedback-service`, который читает `answer.uploaded`, создает stub feedback в `ai_feedback_db.feedback` и публикует `feedback.created` через outbox.
+- `ai-feedback-service`, который читает `answer.uploaded`, получает контекст ответа и вопроса через HTTP, создает feedback по критериям ЕГЭ в `ai_feedback_db.feedback` и публикует `feedback.created` через outbox.
 - Отдельные `auth_schema.sql`, `answers_schema.sql`, `ai_feedback_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
 - Seed audio init-контейнер для загрузки MP3 в MinIO.
 - Readiness healthchecks:
@@ -34,7 +34,7 @@
   - `ai-feedback-service`: Postgres AI feedback DB.
   - `gateway`: внутренние зависимости через `/api/status`.
 
-Следующий практический шаг: выбрать и подключить реальный AI/STT-провайдер либо улучшить модель данных для оценивания.
+Следующий практический шаг: подключить серверную STT-транскрибацию либо улучшить агрегацию оценок по всему interview task.
 
 Минимальный MVP для answers-service:
 
@@ -48,7 +48,8 @@
 
 - Читать `answer.uploaded` из Kafka.
 - Создавать feedback по `answer_id` идемпотентно.
-- Пока возвращать stub feedback без реального AI.
+- Возвращать JSON с `total_score`, `max_score`, критериями `communication`, `organization`, `language` и рекомендациями.
+- Если `AI_FEEDBACK_OPENAI_API_KEY` задан, использовать OpenAI со строгой JSON-схемой; если ключа нет, использовать локальный fallback для разработки.
 - Хранить результат в `ai_feedback_db.feedback`.
 - Публиковать `feedback.created` через outbox.
 

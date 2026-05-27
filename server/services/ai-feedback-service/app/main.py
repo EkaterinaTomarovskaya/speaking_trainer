@@ -9,7 +9,8 @@ app = FastAPI(
     title="AI Feedback Service",
     description=(
         "Internal service for asynchronous answer feedback. "
-        "It consumes answer.uploaded events and stores feedback in ai_feedback_db."
+        "It consumes answer.uploaded events, evaluates the transcription by EGE interview criteria, "
+        "and stores feedback in ai_feedback_db."
     ),
     version="0.1.0",
 )

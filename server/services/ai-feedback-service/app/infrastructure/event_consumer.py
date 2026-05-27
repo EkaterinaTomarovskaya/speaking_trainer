@@ -5,7 +5,7 @@ import time
 
 from kafka import KafkaConsumer
 
-from app.infrastructure.feedback_repository import create_stub_feedback_for_answer
+from app.infrastructure.feedback_repository import create_feedback_for_answer
 from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ class AnswerUploadedConsumer:
                 records = consumer.poll(timeout_ms=1000, max_records=10)
                 for batch in records.values():
                     for message in batch:
-                        create_stub_feedback_for_answer(message.value)
+                        create_feedback_for_answer(message.value)
                         consumer.commit()
             except Exception as exc:
                 if consumer is not None:
