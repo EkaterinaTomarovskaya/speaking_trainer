@@ -1,4 +1,5 @@
 'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { ThemeColors } from '../theme/colors';
 import { ScreenHeader, whiteSheetStyle } from './ScreenHeader';
@@ -49,10 +50,6 @@ export const InterviewPrepare: React.FC<InterviewPrepareProps> = ({
           throw new Error('Данные интервью не найдены');
         }
 
-        if (!detail.question_timings?.length) {
-          throw new Error('Таймкоды вопросов не найдены');
-        }
-
         setQuestionSet(detail);
         setAudioUrl(ApiService.getAudioUrlFromPath(detail.audio_url));
       } catch (err: any) {
@@ -75,26 +72,6 @@ export const InterviewPrepare: React.FC<InterviewPrepareProps> = ({
   }, [audioUrl]);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    const firstQuestionStart = questionSet?.question_timings?.[0]?.starts_at_seconds;
-
-    if (!audio || firstQuestionStart === undefined) return;
-
-    const handleTimeUpdate = () => {
-      if (audio.currentTime >= firstQuestionStart) {
-        audio.pause();
-        audio.currentTime = firstQuestionStart;
-      }
-    };
-
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-    };
-  }, [questionSet]);
-
-  useEffect(() => {
     if (timeLeft <= 0) {
       audioRef.current?.pause();
       onFinish();
@@ -115,9 +92,21 @@ export const InterviewPrepare: React.FC<InterviewPrepareProps> = ({
       <div style={whiteSheetStyle}>
         <div className={styles.taskCard}>
           <div className={styles.taskContent}>
-            <div className={styles.badge} style={{ backgroundColor: colors.activeText }}>3</div>
+            <div
+              className={styles.badge}
+              style={{ backgroundColor: colors.activeText }}
+            >
+              3
+            </div>
+
             <p className={styles.taskText}>Task 3. Interviewer</p>
           </div>
+
+          {questionSet?.intro && (
+            <p className={styles.taskText}>
+              {questionSet.intro}
+            </p>
+          )}
 
           {audioUrl && (
             <audio

@@ -1,4 +1,5 @@
 'use client';
+
 import React, { useEffect, useRef, useState } from 'react';
 import { ThemeColors } from '../theme/colors';
 import { ScreenHeader, whiteSheetStyle } from './ScreenHeader';
@@ -8,6 +9,7 @@ import styles from './InterviewRecording.module.css';
 interface InterviewRecordingProps {
   colors: ThemeColors;
   onFinish: () => void;
+  onAnswersReady?: (answerIds: string[]) => void;
   questionNumber?: number;
   topicTitle?: string;
 }
@@ -30,6 +32,7 @@ function getRecordingEndSeconds(questionSet: QuestionSetDetail, index: number): 
 export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
   colors,
   onFinish,
+  onAnswersReady,
   questionNumber = 1,
   topicTitle = '',
 }) => {
@@ -38,6 +41,9 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const startedQuestionIdsRef = useRef<Set<string>>(new Set());
+  const answerIdsRef = useRef<string[]>([]);
+  const isFinishingRef = useRef(false);
+  const isCompletingAnswerRef = useRef(false);
 
   const [mode, setMode] = useState<StepMode>('loading');
   const [timeLeft, setTimeLeft] = useState(0);
@@ -69,38 +75,109 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
       }
     };
 
-    recorder.onstop = async () => {
-      const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-
-      stream.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-
-      try {
-        await ApiService.uploadAnswer({
-          audio: blob,
-          question_set_id: questionSet.id,
-          question_id: currentQuestion.id,
-        });
-      } catch (err) {
-        console.error('Ошибка загрузки ответа:', err);
-      }
-    };
-
     recorder.start();
   }
 
-  function stopRecording() {
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-      recorderRef.current.stop();
+  function stopRecordingAndUpload(): Promise<void> {
+    const recorder = recorderRef.current;
+    const currentQuestion = questionSet?.question_timings[currentQuestionIndex];
+
+    if (!recorder || recorder.state === 'inactive' || !questionSet || !currentQuestion) {
+      return Promise.resolve();
     }
 
-    recorderRef.current = null;
+    return new Promise((resolve) => {
+      recorder.onstop = async () => {
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+
+        try {
+          const uploadedAnswer = await ApiService.uploadAnswer({
+            audio: blob,
+            question_set_id: questionSet.id,
+            question_id: currentQuestion.id,
+          });
+
+          answerIdsRef.current = [...answerIdsRef.current, uploadedAnswer.id];
+          console.log('Ответ загружен:', uploadedAnswer);
+        } catch (err) {
+          console.error('Ошибка загрузки ответа:', err);
+        } finally {
+          resolve();
+        }
+      };
+
+      recorder.stop();
+    });
   }
+
+  async function finishInterview() {
+    if (isFinishingRef.current) return;
+
+    isFinishingRef.current = true;
+
+    await stopRecordingAndUpload();
+
+    onAnswersReady?.(answerIdsRef.current);
+    onFinish();
+  }
+
+  async function completeCurrentAnswer() {
+  if (isCompletingAnswerRef.current) return;
+  isCompletingAnswerRef.current = true;
+
+  await stopRecordingAndUpload();
+
+  if (!questionSet) {
+    isCompletingAnswerRef.current = false;
+    await finishInterview();
+    return;
+  }
+
+  const nextQuestionIndex = currentQuestionIndex + 1;
+  const nextQuestion = questionSet.question_timings[nextQuestionIndex];
+
+  if (nextQuestion) {
+    const audio = audioRef.current;
+
+    if (audio) {
+      audio.currentTime = nextQuestion.starts_at_seconds;
+      audio.play().catch((err) => {
+        console.log('Autoplay заблокирован браузером, нажмите Play вручную:', err);
+      });
+    }
+
+    setCurrentQuestionIndex(nextQuestionIndex);
+    setMode('question');
+    setDisplayWidth('0%');
+
+    const secondsToRecording = Math.max(
+      0,
+      Math.ceil(nextQuestion.answer_starts_at_seconds - nextQuestion.starts_at_seconds)
+    );
+
+    setTimeLeft(secondsToRecording);
+
+    isCompletingAnswerRef.current = false;
+    return;
+  }
+
+  isCompletingAnswerRef.current = false;
+  await finishInterview();
+}
 
   useEffect(() => {
     async function loadAudio() {
       try {
         setMode('loading');
+        setError('');
+        answerIdsRef.current = [];
+        startedQuestionIdsRef.current = new Set();
+        isFinishingRef.current = false;
+        isCompletingAnswerRef.current = false;
 
         const sets = await ApiService.getQuestionSets();
 
@@ -137,7 +214,12 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
     loadAudio();
 
     return () => {
-      stopRecording();
+      const recorder = recorderRef.current;
+
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.stop();
+      }
+
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, [topicTitle, questionNumber]);
@@ -163,6 +245,8 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
     if (!audio || !questionSet?.question_timings?.length) return;
 
     const handleTimeUpdate = async () => {
+      if (isFinishingRef.current || isCompletingAnswerRef.current) return;
+
       const currentQuestion = questionSet.question_timings[currentQuestionIndex];
       if (!currentQuestion) return;
 
@@ -196,19 +280,7 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
         setDisplayWidth(`${progress}%`);
 
         if (currentTime >= recordingEnd) {
-          stopRecording();
-
-          const hasNextQuestion = Boolean(
-            questionSet.question_timings[currentQuestionIndex + 1]
-          );
-
-          if (hasNextQuestion) {
-            setCurrentQuestionIndex((prev) => prev + 1);
-            setMode('question');
-            setDisplayWidth('0%');
-          } else {
-            onFinish();
-          }
+          await completeCurrentAnswer();
         }
       }
     };
@@ -218,11 +290,10 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
     };
-  }, [questionSet, currentQuestionIndex, mode, onFinish]);
+  }, [questionSet, currentQuestionIndex, mode, onFinish, onAnswersReady]);
 
-  const handleFinish = () => {
-    stopRecording();
-    onFinish();
+  const handleFinish = async () => {
+    await completeCurrentAnswer();
   };
 
   const isRecording = mode === 'recording';
@@ -261,12 +332,6 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
             </p>
           </div>
 
-          {questionSet?.intro && (
-            <p className={styles.taskText}>
-              {questionSet.intro}
-            </p>
-          )}
-
           {audioUrl && (
             <audio
               ref={audioRef}
@@ -284,10 +349,7 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
           )}
 
           <div className={styles.controlsRow}>
-            <div
-              className={styles.progressBar}
-              data-recording={isRecording}
-            >
+            <div className={styles.progressBar} data-recording={isRecording}>
               <div className={styles.barLabel}>
                 <img
                   src="/asserts/Microfon.png"
