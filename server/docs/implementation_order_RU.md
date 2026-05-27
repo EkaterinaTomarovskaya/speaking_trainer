@@ -1,6 +1,6 @@
 # Порядок реализации
 
-Рекомендуемый порядок следующих шагов:
+Рекомендуемый порядок шагов:
 
 1. Добавить минимальные Docker Compose-файлы для Postgres, Kafka, MinIO и сети.
 2. Добавить init-скрипты для логических БД, Kafka topics и MinIO buckets.
@@ -10,28 +10,31 @@
 6. Добавить `answers-service` с загрузкой аудиоответа в MinIO и metadata в `answers_db`.
 7. Добавить outbox и Kafka-событие `answer.uploaded`.
 8. Добавить `ai-feedback-service` как stub consumer.
+9. Подключить реальный AI/STT-провайдер отдельным решением.
 
 ## Текущий этап
 
-Текущий рабочий срез уже закрывает инфраструктуру, questions-service, базовый auth-service и MVP answers-service:
+Текущий рабочий срез уже закрывает инфраструктуру, questions-service, базовый auth-service, MVP answers-service и stub ai-feedback-service:
 
 - Postgres DB: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - Kafka topics: `answer.uploaded`, `feedback.created`.
 - MinIO buckets: `speaking-content-assets`, `speaking-user-answers`.
-- Gateway endpoints для auth, тем, question sets и interview-аудио.
+- Gateway endpoints для auth, тем, question sets, interview-аудио, answers и feedback.
 - `auth-service`, который читает/пишет `auth_db.users` и выдает JWT.
 - `questions-service`, который читает `questions_db` и отдает аудио из MinIO.
 - `answers-service`, который кладет аудиоответы в MinIO и пишет metadata в `answers_db.answers`.
 - `answers-service` outbox publisher, который отправляет `answer.uploaded` в Kafka.
-- Отдельные `auth_schema.sql`, `answers_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
+- `ai-feedback-service`, который читает `answer.uploaded`, создает stub feedback в `ai_feedback_db.feedback` и публикует `feedback.created` через outbox.
+- Отдельные `auth_schema.sql`, `answers_schema.sql`, `ai_feedback_schema.sql`, `questions_schema.sql` и `questions_seed.sql` для локальной разработки.
 - Seed audio init-контейнер для загрузки MP3 в MinIO.
 - Readiness healthchecks:
   - `auth-service`: Postgres auth DB.
   - `questions-service`: Postgres questions DB + MinIO bucket.
   - `answers-service`: Postgres answers DB + MinIO answers bucket.
+  - `ai-feedback-service`: Postgres AI feedback DB.
   - `gateway`: внутренние зависимости через `/api/status`.
 
-Следующий практический шаг: связать `answers-service` с Kafka/outbox или начать `ai-feedback-service` stub.
+Следующий практический шаг: выбрать и подключить реальный AI/STT-провайдер либо улучшить модель данных для оценивания.
 
 Минимальный MVP для answers-service:
 
@@ -40,6 +43,14 @@
 - Сохранять файл в MinIO bucket `speaking-user-answers`.
 - В `answers_db` хранить metadata: `answer_id`, `user_id`, `question_set_id`, `audio_object_key`, `status`, `transcription`.
 - На первом этапе не делать отдельный bucket на каждого пользователя. Достаточно одного bucket и object key вида `users/{user_id}/answers/{answer_id}/audio.webm`.
+
+Минимальный MVP для ai-feedback-service:
+
+- Читать `answer.uploaded` из Kafka.
+- Создавать feedback по `answer_id` идемпотентно.
+- Пока возвращать stub feedback без реального AI.
+- Хранить результат в `ai_feedback_db.feedback`.
+- Публиковать `feedback.created` через outbox.
 
 ## Принцип
 

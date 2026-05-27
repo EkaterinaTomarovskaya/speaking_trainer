@@ -10,13 +10,10 @@ Backend строится как легкая микросервисная сис
 - `auth-service` - регистрация, логин, JWT, профиль пользователя.
 - `questions-service` - темы ЕГЭ speaking, metadata question sets и interview-аудио.
 - `answers-service` - загрузка голосовых ответов, metadata ответов, MinIO object keys, outbox для Kafka-событий.
+- `ai-feedback-service` - Kafka consumer для `answer.uploaded`, stub feedback, `ai_feedback_db` и outbox для `feedback.created`.
 - `postgres` - один локальный контейнер Postgres с отдельными логическими БД под сервисы.
 - `minio` - S3-compatible object storage для файлов заданий и будущих ответов.
-- `kafka` - асинхронная шина событий для будущей обработки ответов.
-
-Планируются:
-
-- `ai-feedback-service` - AI-фидбек, оценивание, обработка транскриптов.
+- `kafka` - асинхронная шина событий для обработки ответов.
 
 ## Структура директорий
 
@@ -35,7 +32,7 @@ server/
     auth-service/          # Пользователи и авторизация.
     questions-service/     # Каталог заданий и аудио вопросов.
     answers-service/       # Ответы пользователей и metadata аудиозаписей.
-    ai-feedback-service/   # AI-фидбек, пока план.
+    ai-feedback-service/   # Stub AI-фидбек и будущая оценка ответов.
 
   tools/
     seed/                  # Локальные schema/seed/import инструменты.
@@ -49,8 +46,8 @@ server/
 
 - `auth_db` - пользователи и данные авторизации.
 - `questions_db` - темы, question sets, текстовые вопросы, таймкоды и object keys аудио заданий.
-- `answers_db` - будущие ответы пользователей.
-- `ai_feedback_db` - будущие результаты AI-фидбека.
+- `answers_db` - ответы пользователей, metadata аудиозаписей и outbox `answer.uploaded`.
+- `ai_feedback_db` - результаты AI-фидбека и outbox `feedback.created`.
 
 В локальной разработке это один Postgres-контейнер, но логически базы разделены. Это удобно для MVP и не ломает будущий переход к разным Postgres-инстансам.
 
@@ -82,7 +79,13 @@ POST /api/answers
 GET  /api/answers/{answer_id}
 ```
 
-`GET /api/status` проверяет readiness внутренних `auth-service`, `questions-service` и `answers-service`.
+Публичные feedback endpoints:
+
+```text
+GET /api/feedback/answers/{answer_id}
+```
+
+`GET /api/status` проверяет readiness внутренних `auth-service`, `questions-service`, `answers-service` и `ai-feedback-service`.
 
 ## Хранение файлов
 
@@ -113,6 +116,10 @@ frontend
   -> MinIO user answer audio
   -> answers_db outbox_events
   -> Kafka answer.uploaded
+  -> ai-feedback-service
+  -> ai_feedback_db feedback
+  -> ai_feedback_db outbox_events
+  -> Kafka feedback.created
 ```
 
 На MVP для пользовательских ответов используется один bucket `speaking-user-answers`, а разделение по пользователям делается через object key namespace:
@@ -133,13 +140,14 @@ Gateway стримит аудио из `questions-service`, а не загруж
 - `/health/ready` у `auth-service` - доступна `auth_db`.
 - `/health/ready` у `questions-service` - доступны Postgres и MinIO content bucket.
 - `/health/ready` у `answers-service` - доступны Postgres и MinIO answers bucket.
+- `/health/ready` у `ai-feedback-service` - доступна `ai_feedback_db`.
 - `/api/status` у gateway - показывает готовность внутренних зависимостей.
 
 ## Асинхронный flow
 
-Kafka планируется только для фоновой обработки, а не для обычных frontend CRUD-запросов.
+Kafka используется только для фоновой обработки, а не для обычных frontend CRUD-запросов.
 
-Планируемый flow:
+Текущий flow:
 
 ```text
 frontend
@@ -154,3 +162,5 @@ frontend
 HTTP остается публичным request/response API. Kafka нужна для медленной или повторяемой фоновой работы: транскрибации, оценивания и генерации AI-фидбека.
 
 Для надежности `answers-service` не публикует событие только "из памяти" после upload. Он сначала сохраняет ответ и событие в `answers_db` в одной транзакции, затем фоновый publisher отправляет outbox-события в Kafka. Если Kafka временно недоступна, событие остается в БД и будет опубликовано позже.
+
+`ai-feedback-service` работает так же: после обработки `answer.uploaded` он сохраняет feedback и событие `feedback.created` в `ai_feedback_db` в одной транзакции, а отдельный publisher доставляет событие в Kafka.
