@@ -46,6 +46,27 @@ class QuestionSetSummary(BaseModel):
     audio_url: str = Field(examples=["/api/questions/audio_001_216725/audio"])
 
 
+class QuestionTiming(BaseModel):
+    id: str = Field(examples=["audio_001_216725_q1"])
+    starts_at_seconds: float = Field(
+        examples=[24.1],
+        description="Time when the interviewer starts speaking this question in the audio.",
+    )
+    answer_starts_at_seconds: float = Field(
+        examples=[28.2],
+        description="Time when the interviewer finishes this question and the answer pause starts.",
+    )
+
+
+class QuestionSetDetail(QuestionSetSummary):
+    question_timings: list[QuestionTiming] = Field(
+        description=(
+            "Audio timing metadata for each interviewer question. "
+            "Question text is intentionally not returned in the current audio-first flow."
+        ),
+    )
+
+
 @questions_router.get(
     "/topics",
     response_model=list[QuestionTopic],
@@ -71,11 +92,13 @@ async def get_question_sets():
 
 @questions_router.get(
     "/{question_set_id}",
-    response_model=QuestionSetSummary,
+    response_model=QuestionSetDetail,
     summary="Get interview question set metadata",
     description=(
-        "Returns metadata and audio URL for one interview set. "
-        "Text questions and full transcript are intentionally hidden for the current frontend flow."
+        "Returns metadata, audio URL, and question timing markers for one interview set. "
+        "Text questions and full transcript are intentionally hidden for the current frontend flow. "
+        "`starts_at_seconds` is when interviewer speech starts; "
+        "`answer_starts_at_seconds` is when the answer pause starts."
     ),
 )
 async def get_question_set_topics(question_set_id: str):

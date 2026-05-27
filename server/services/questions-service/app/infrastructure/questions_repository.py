@@ -83,6 +83,17 @@ def get_question_set(question_set_id: str) -> dict | None:
             if question_set is None:
                 return None
 
+            cursor.execute(
+                """
+                SELECT id, starts_at_seconds, answer_starts_at_seconds
+                FROM questions
+                WHERE question_set_id = %s
+                ORDER BY starts_at_seconds
+                """,
+                (question_set_id,),
+            )
+            question_timings = cursor.fetchall()
+
     return {
         "id": question_set["id"],
         "task_type": question_set["task_type"],
@@ -90,6 +101,14 @@ def get_question_set(question_set_id: str) -> dict | None:
         "topic": question_set["topic"],
         "intro": question_set["intro"],
         "audio_url": f"/api/questions/{question_set['id']}/audio",
+        "question_timings": [
+            {
+                "id": row["id"],
+                "starts_at_seconds": float(row["starts_at_seconds"]),
+                "answer_starts_at_seconds": float(row["answer_starts_at_seconds"]),
+            }
+            for row in question_timings
+        ],
     }
 
 
