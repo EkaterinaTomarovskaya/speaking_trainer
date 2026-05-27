@@ -2,9 +2,18 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from app.infrastructure.answers_repository import create_answer, get_answer
+from app.infrastructure.answers_repository import (
+    create_answer,
+    get_answer,
+    mark_answer_transcription_failed,
+    update_answer_transcription,
+)
 from app.infrastructure.storage import build_answer_audio_key, upload_answer_audio
-from app.schemas.answers import AnswerResponse
+from app.schemas.answers import (
+    AnswerResponse,
+    TranscriptionErrorRequest,
+    TranscriptionUpdateRequest,
+)
 from app.settings import get_settings
 
 answers_router = APIRouter(tags=["answers"])
@@ -16,7 +25,7 @@ answers_router = APIRouter(tags=["answers"])
     summary="Upload answer audio",
     description=(
         "Stores a user's voice answer in MinIO and saves answer metadata "
-        "in answers_db. Transcription is optional on the MVP stage."
+        "in answers_db. Server-side transcription is created asynchronously."
     ),
 )
 async def upload_answer(
@@ -24,7 +33,10 @@ async def upload_answer(
     user_id: str = Form(..., description="User namespace for the answer object key."),
     question_set_id: str = Form(..., description="Question set this answer belongs to."),
     question_id: str | None = Form(default=None, description="Optional concrete question id."),
-    transcription: str = Form(default="", description="Optional frontend/STT transcription."),
+    transcription: str = Form(
+        default="",
+        description="Optional precomputed transcription. Normally empty; transcription-service fills it.",
+    ),
 ):
     content = await audio.read()
     if not content:
@@ -67,6 +79,34 @@ async def upload_answer(
 )
 def get_answer_metadata(answer_id: UUID):
     answer = get_answer(answer_id)
+    if answer is None:
+        raise HTTPException(status_code=404, detail="Answer not found")
+    return answer
+
+
+@answers_router.patch(
+    "/answers/{answer_id}/transcription",
+    response_model=AnswerResponse,
+    include_in_schema=False,
+)
+def save_answer_transcription(answer_id: UUID, payload: TranscriptionUpdateRequest):
+    try:
+        answer = update_answer_transcription(answer_id, payload.transcription)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if answer is None:
+        raise HTTPException(status_code=404, detail="Answer not found")
+    return answer
+
+
+@answers_router.patch(
+    "/answers/{answer_id}/transcription-error",
+    response_model=AnswerResponse,
+    include_in_schema=False,
+)
+def save_answer_transcription_error(answer_id: UUID, payload: TranscriptionErrorRequest):
+    answer = mark_answer_transcription_failed(answer_id, payload.error)
     if answer is None:
         raise HTTPException(status_code=404, detail="Answer not found")
     return answer

@@ -2,7 +2,7 @@
 
 Backend workspace for the Speaking Trainer project.
 
-The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth, question materials, answer uploads, and rubric-based AI feedback: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, `answers-service` stores voice answer metadata in `answers_db`, `ai-feedback-service` stores feedback metadata in `ai_feedback_db`, and audio files are stored in MinIO.
+The server is being built as a lightweight microservice system with FastAPI, PostgreSQL, Kafka, and MinIO. The current implemented slice includes auth, question materials, answer uploads, server-side transcription, and rubric-based AI feedback: the gateway exposes public HTTP endpoints, `auth-service` owns users/JWT, `questions-service` reads metadata from `questions_db`, `answers-service` stores voice answer metadata in `answers_db`, `transcription-service` turns answer audio into text, `ai-feedback-service` stores feedback metadata in `ai_feedback_db`, and audio files are stored in MinIO.
 
 ## Documentation
 
@@ -23,8 +23,9 @@ Implemented locally:
 - `auth-service` with registration, login, JWT, and current-user profile endpoints.
 - `questions-service` with topic, question-set metadata, and interview audio endpoints.
 - `answers-service` with voice answer upload to MinIO and metadata persistence in `answers_db`.
-- `answers-service` outbox publisher for Kafka `answer.uploaded` events.
-- `ai-feedback-service` with Kafka consumer for `answer.uploaded`, EGE interview rubric feedback persistence in `ai_feedback_db`, and outbox publisher for `feedback.created`.
+- `answers-service` outbox publisher for Kafka `answer.uploaded` and `answer.transcribed` events.
+- `transcription-service` with Kafka consumer for `answer.uploaded` and OpenAI speech-to-text integration.
+- `ai-feedback-service` with Kafka consumer for `answer.transcribed`, EGE interview rubric feedback persistence in `ai_feedback_db`, and outbox publisher for `feedback.created`.
 - Separate local schema and seed SQL for question metadata.
 - Seed tooling for local MP3 upload into MinIO.
 - Local seed audio init image, so the audio import container does not install Python packages at runtime.
@@ -32,7 +33,7 @@ Implemented locally:
 
 Not implemented yet:
 
-- Real STT provider for server-side transcription.
+- Audio retention cleanup after successful transcription.
 - Real migrations.
 - Frontend integration with the new gateway endpoints.
 
@@ -42,6 +43,7 @@ Not implemented yet:
 - `auth-service` - owns registration, login, JWT, and user profile data.
 - `questions-service` - owns question metadata and question audio access.
 - `answers-service` - owns answer metadata and user answer audio object keys.
+- `transcription-service` - owns server-side speech-to-text for uploaded answer audio.
 - `ai-feedback-service` - owns generated answer feedback and scoring results.
 - `postgres` - local Postgres container with separate logical databases.
 - `minio` - S3-compatible object storage for question and answer files.
@@ -105,6 +107,8 @@ users/{user_id}/answers/{answer_id}/audio.webm
 
 After answer metadata is saved, `answers-service` writes an `answer.uploaded` event into `answers_db.outbox_events` in the same database transaction. A background publisher sends unpublished outbox events to Kafka topic `answer.uploaded` and marks them as published.
 
+`transcription-service` consumes `answer.uploaded`, downloads the answer audio from MinIO, sends it to the configured STT provider, and writes the text back through `answers-service`. When transcription is saved, `answers-service` publishes `answer.transcribed`. If `TRANSCRIPTION_OPENAI_API_KEY` is not configured, the answer is marked as `transcription_failed` instead of sending empty text to AI feedback.
+
 ## Public Feedback API
 
 Frontend should read generated feedback only through the gateway:
@@ -113,7 +117,7 @@ Frontend should read generated feedback only through the gateway:
 GET /api/feedback/answers/{answer_id}
 ```
 
-`ai-feedback-service` creates rubric-based feedback after it consumes `answer.uploaded` from Kafka. It fetches answer metadata from `answers-service`, fetches question text from `questions-service`, evaluates the answer by EGE interview criteria, and stores the result in `ai_feedback_db.feedback`.
+`ai-feedback-service` creates rubric-based feedback after it consumes `answer.transcribed` from Kafka. It fetches answer metadata from `answers-service`, fetches question text from `questions-service`, evaluates the transcription by EGE interview criteria, and stores the result in `ai_feedback_db.feedback`.
 
 The public feedback response is shaped for the frontend:
 
@@ -173,7 +177,7 @@ GET /api/questions/{question_set_id}/audio
 
 Text questions and full transcripts are stored in the database but are intentionally not returned to the frontend in the current interview-audio flow.
 Question audio is streamed through the gateway; the gateway does not load the whole MP3 into memory before responding.
-`GET /api/status` checks the readiness of the internal auth, questions, answers, and AI feedback services.
+`GET /api/status` checks the readiness of the internal auth, questions, answers, transcription, and AI feedback services.
 
 ## Local Content
 

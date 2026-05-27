@@ -8,7 +8,7 @@ class Settings:
     answers_service_url: str
     questions_service_url: str
     kafka_bootstrap_servers: str
-    kafka_answer_uploaded_topic: str
+    kafka_answer_transcribed_topic: str
     kafka_feedback_created_topic: str
     kafka_consumer_group: str
     consumer_enabled: bool
@@ -38,9 +38,9 @@ def get_settings() -> Settings:
             "http://questions-service:8000",
         ),
         kafka_bootstrap_servers=os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092"),
-        kafka_answer_uploaded_topic=os.getenv(
-            "KAFKA_ANSWER_UPLOADED_TOPIC",
-            "answer.uploaded",
+        kafka_answer_transcribed_topic=os.getenv(
+            "KAFKA_ANSWER_TRANSCRIBED_TOPIC",
+            "answer.transcribed",
         ),
         kafka_feedback_created_topic=os.getenv(
             "KAFKA_FEEDBACK_CREATED_TOPIC",

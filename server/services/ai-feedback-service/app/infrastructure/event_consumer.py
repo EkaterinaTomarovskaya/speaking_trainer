@@ -11,7 +11,7 @@ from app.settings import get_settings
 logger = logging.getLogger(__name__)
 
 
-class AnswerUploadedConsumer:
+class AnswerTranscribedConsumer:
     def __init__(self) -> None:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -27,7 +27,7 @@ class AnswerUploadedConsumer:
 
         self._thread = threading.Thread(
             target=self._run,
-            name="ai-feedback-answer-uploaded-consumer",
+            name="ai-feedback-answer-transcribed-consumer",
             daemon=True,
         )
         self._thread.start()
@@ -45,7 +45,7 @@ class AnswerUploadedConsumer:
             try:
                 if consumer is None:
                     consumer = KafkaConsumer(
-                        settings.kafka_answer_uploaded_topic,
+                        settings.kafka_answer_transcribed_topic,
                         bootstrap_servers=settings.kafka_bootstrap_servers,
                         group_id=settings.kafka_consumer_group,
                         enable_auto_commit=False,
