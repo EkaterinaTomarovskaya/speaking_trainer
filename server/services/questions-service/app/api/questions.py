@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.infrastructure.questions_repository import (
+    get_question,
     get_question_set,
     get_question_set_audio,
     list_question_sets,
@@ -29,6 +30,19 @@ def get_question_set_topics(question_set_id: str):
     if question_set is None:
         raise HTTPException(status_code=404, detail="Question set not found")
     return question_set
+
+
+@questions_router.get(
+    "/questions/{question_id}",
+    response_model=QuestionDetail,
+    include_in_schema=False,
+)
+def get_question_detail(question_id: str):
+    question = get_question(question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="Question not found")
+    return question
+
 
 @questions_router.get("/question-sets/{question_set_id}/audio")
 def get_question_set_audio_file(question_set_id: str):

@@ -1,12 +1,12 @@
 'use client';
-
 import React, { useState, useEffect } from 'react';
 import { ThemeColors } from '../theme/colors';
 import { CountdownCircle } from '../components/CountdownCircle';
+import { ScreenHeader, whiteSheetStyle } from './ScreenHeader';
+import styles from './InterviewCountdown.module.css';
 
 interface InterviewProcessProps {
   colors: ThemeColors;
-  s: Record<string, React.CSSProperties>;
   topicTitle: string;
   onFinish?: () => void;
 }
@@ -15,35 +15,26 @@ const COUNTDOWN_SECONDS = 5;
 
 export const InterviewProcess: React.FC<InterviewProcessProps> = ({
   colors,
-  s,
   topicTitle,
   onFinish,
 }) => {
   const [seconds, setSeconds] = useState(COUNTDOWN_SECONDS);
 
   useEffect(() => {
-    if (seconds <= 0) {
-      onFinish?.();
-      return;
-    }
+    if (seconds <= 0) { onFinish?.(); return; }
     const id = setTimeout(() => setSeconds((prev) => prev - 1), 1000);
     return () => clearTimeout(id);
   }, [seconds, onFinish]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0 }}>
-      <div style={s.topContent}>
-        <div style={{ flex: 1 }}>
-          <h1 style={s.h1}>ЕГЭ; Задание 3. Interview</h1>
-          <p style={{ ...s.subtitle, color: colors.activeText }}>Начало тестирования</p>
-        </div>
-      </div>
+    <div className={styles.screenWrapper}>
+      <ScreenHeader subtitle="Начало тестирования" subtitleColor={colors.activeText} />
 
-      <div style={{ ...s.whiteSheet, margin: 0, flex: 1, padding: '40px', display: 'flex', flexDirection: 'column' }}>
-        <div style={cardStyle}>
-          <div style={countdownBoxStyle}>
-            <h2 style={countdownTitleStyle}>Be ready for the test</h2>
-            <div style={circleWrapperStyle}>
+      <div style={whiteSheetStyle}>
+        <div className={styles.card}>
+          <div className={styles.countdownBox}>
+            <h2 className={styles.title}>Be ready for the test</h2>
+            <div className={styles.circleWrapper}>
               <CountdownCircle
                 seconds={seconds}
                 totalSeconds={COUNTDOWN_SECONDS}

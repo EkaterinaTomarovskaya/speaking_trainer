@@ -1,0 +1,67 @@
+.topContent {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.topContent[data-mobile="true"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 15px;
+}
+
+.h1 {
+  font-size: 44px;
+  color: #1D3551;
+  margin: 0;
+  font-weight: 700;
+}
+
+.h1[data-mobile="true"] {
+  font-size: 24px;
+}
+
+.subtitle {
+  color: #467AB6;
+  font-size: 20px;
+  font-weight: 500;
+  margin-top: 10px;
+}
+
+.subtitle[data-mobile="true"] {
+  font-size: 14px;
+}
+
+.whiteSheet {
+  background-color: #F1F8FF;
+  border-radius: 24px;
+  padding: 40px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.04);
+}
+
+.whiteSheet[data-mobile="true"] {
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 40px;
+  align-items: stretch;
+}
+
+.cardGrid[data-mobile="true"] {
+  gap: 20px;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 40px;
+  color: #64748B;
+}

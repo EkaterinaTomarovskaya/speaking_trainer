@@ -2,7 +2,7 @@
 
 Backend workspace для проекта Speaking Trainer.
 
-Сервер постепенно строится как легкая микросервисная система на FastAPI, PostgreSQL, Kafka и MinIO. Текущий рабочий срез уже включает авторизацию, материалы заданий и загрузку ответов: `gateway` отдает публичное HTTP API, `auth-service` владеет пользователями и JWT, `questions-service` читает метаданные из `questions_db`, `answers-service` хранит metadata голосовых ответов в `answers_db`, а аудиофайлы лежат в MinIO.
+Сервер постепенно строится как легкая микросервисная система на FastAPI, PostgreSQL, Kafka и MinIO. Текущий рабочий срез уже включает авторизацию, материалы заданий, загрузку ответов и AI-фидбек по критериям ЕГЭ: `gateway` отдает публичное HTTP API, `auth-service` владеет пользователями и JWT, `questions-service` читает метаданные из `questions_db`, `answers-service` хранит metadata голосовых ответов в `answers_db`, `ai-feedback-service` хранит feedback в `ai_feedback_db`, а аудиофайлы лежат в MinIO.
 
 ## Документация
 
@@ -14,22 +14,22 @@ Backend workspace для проекта Speaking Trainer.
 
 Уже есть локально:
 
-- Docker Compose-фрагменты для Postgres, Kafka, MinIO, init-контейнеров, gateway, auth-service и questions-service.
+- Docker Compose-фрагменты для Postgres, Kafka, MinIO, init-контейнеров, gateway и backend-сервисов.
 - Отдельные логические базы Postgres: `auth_db`, `questions_db`, `answers_db`, `ai_feedback_db`.
 - `auth-service` с регистрацией, логином, JWT и получением текущего пользователя.
 - `questions-service` с темами, metadata question sets и interview-аудио.
 - `answers-service` с загрузкой голосового ответа в MinIO и metadata в `answers_db`.
 - `answers-service` outbox publisher для Kafka-событий `answer.uploaded`.
+- `ai-feedback-service`, который читает `answer.uploaded` из Kafka, создает feedback по критериям ЕГЭ в `ai_feedback_db` и публикует `feedback.created` через outbox.
 - MinIO buckets для материалов заданий и будущих ответов пользователей.
-- Kafka topics для будущей фоновой обработки ответов.
+- Kafka topics для фоновой обработки ответов.
 - `gateway` как единственная публичная HTTP-точка входа для frontend.
 - FastAPI OpenAPI документация на `http://localhost:4000/docs`.
 
 Пока не реализовано:
 
-- AI feedback service.
+- Реальный STT-провайдер для серверной транскрибации.
 - Полноценные миграции.
-- Kafka publish/consume в коде приложений.
 - Полная интеграция frontend со всеми новыми gateway endpoints.
 
 ## Runtime-компоненты
@@ -38,14 +38,10 @@ Backend workspace для проекта Speaking Trainer.
 - `auth-service` - владеет регистрацией, логином, JWT и профилем пользователя.
 - `questions-service` - владеет метаданными заданий и доступом к аудио заданий.
 - `answers-service` - владеет metadata ответов и MinIO object keys аудиоответов.
+- `ai-feedback-service` - владеет результатами фидбека и будущими оценками ответов.
 - `postgres` - локальный Postgres-контейнер с отдельными логическими БД.
 - `minio` - S3-compatible object storage для файлов заданий и ответов.
-- `kafka` - асинхронная шина событий для будущей обработки ответов.
-
-Позже планируются:
-
-- `answers-service` - попытки ответов, metadata аудиозагрузок, MinIO object keys.
-- `ai-feedback-service` - AI-фидбек и оценивание загруженных ответов.
+- `kafka` - асинхронная шина событий для обработки ответов.
 
 ## Public Auth API
 
@@ -105,6 +101,58 @@ users/{user_id}/answers/{answer_id}/audio.webm
 
 После сохранения metadata ответа `answers-service` в той же транзакции пишет событие `answer.uploaded` в `answers_db.outbox_events`. Фоновый publisher отправляет неопубликованные события в Kafka topic `answer.uploaded` и помечает их как опубликованные.
 
+## Public Feedback API
+
+Frontend должен читать фидбек только через gateway:
+
+```text
+GET /api/feedback/answers/{answer_id}
+```
+
+Сейчас `ai-feedback-service` создает feedback по критериям ЕГЭ после получения `answer.uploaded` из Kafka. Он берет metadata ответа из `answers-service`, текст вопроса из `questions-service`, оценивает транскрипцию и сохраняет результат в `ai_feedback_db.feedback`.
+
+Ответ для frontend:
+
+```json
+{
+  "answer_id": "uuid",
+  "question_id": "audio_001_216725_q1",
+  "question_number": 1,
+  "question_text": "Is it easy for you to make friends?",
+  "transcription": "Actually, it depends on the situation...",
+  "total_score": 8,
+  "max_score": 10,
+  "criteria": {
+    "communication": {
+      "title": "Решение коммуникативной задачи (РКЗ)",
+      "score": 3,
+      "max_score": 4,
+      "comment": "Ответ по теме, но можно добавить больше конкретики."
+    },
+    "organization": {
+      "title": "Организация высказывания",
+      "score": 1,
+      "max_score": 1,
+      "comment": "Ответ логичный и связный."
+    },
+    "language": {
+      "title": "Языковое оформление",
+      "score": 4,
+      "max_score": 5,
+      "comment": "Язык в целом понятен, есть небольшие ошибки."
+    }
+  },
+  "recommendations": [
+    "Добавьте конкретный пример.",
+    "Используйте связки: because, also, for example."
+  ]
+}
+```
+
+Если задан `AI_FEEDBACK_OPENAI_API_KEY`, сервис обращается к OpenAI и требует строгий JSON. Без ключа локальная разработка продолжает работать через детерминированный fallback по рубрике. Сервис также пишет событие `feedback.created` в `ai_feedback_db.outbox_events`, а фоновый publisher отправляет его в Kafka topic `feedback.created`.
+
+Если фидбек еще не готов, gateway вернет `404`.
+
 ## Public Question API
 
 Frontend должен ходить только в gateway:
@@ -121,7 +169,7 @@ GET /api/questions/{question_set_id}/audio
 
 Текстовые вопросы и полный transcript хранятся в БД, но в текущем interview-audio flow намеренно не возвращаются на frontend.
 Аудио заданий стримится через gateway: gateway не загружает весь MP3 в память перед ответом.
-`GET /api/status` проверяет readiness внутренних `auth-service` и `questions-service`.
+`GET /api/status` проверяет readiness внутренних `auth-service`, `questions-service`, `answers-service` и `ai-feedback-service`.
 
 ## Локальный контент
 
@@ -151,6 +199,12 @@ tools/seed/auth_schema.sql
 
 ```text
 tools/seed/answers_schema.sql
+```
+
+Локальный init базы AI-фидбека:
+
+```text
+tools/seed/ai_feedback_schema.sql
 ```
 
 ## Границы сервисов

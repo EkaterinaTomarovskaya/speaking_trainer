@@ -1,123 +1,326 @@
 'use client';
-
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ThemeColors } from '../theme/colors';
+import { ScreenHeader, whiteSheetStyle } from './ScreenHeader';
+import { ApiService, QuestionSetDetail } from '../api/api';
+import styles from './InterviewRecording.module.css';
 
 interface InterviewRecordingProps {
   colors: ThemeColors;
-  s: Record<string, React.CSSProperties>;
   onFinish: () => void;
   questionNumber?: number;
+  topicTitle?: string;
 }
 
-type StepMode = 'question' | 'recording';
+type StepMode = 'loading' | 'question' | 'recording' | 'error';
 
-const QUESTION_TIME = 5;
 const RECORD_TIME = 40;
 
-export const InterviewRecording: React.FC<InterviewRecordingProps> = ({ 
-  colors, 
-  s, 
-  onFinish, 
-  questionNumber = 1 
+function getRecordingEndSeconds(questionSet: QuestionSetDetail, index: number): number {
+  const currentQuestion = questionSet.question_timings[index];
+  const nextQuestion = questionSet.question_timings[index + 1];
+
+  if (nextQuestion) {
+    return nextQuestion.starts_at_seconds;
+  }
+
+  return currentQuestion.answer_starts_at_seconds + RECORD_TIME;
+}
+
+export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
+  colors,
+  onFinish,
+  questionNumber = 1,
+  topicTitle = '',
 }) => {
-  const [mode, setMode] = useState<StepMode>('question');
-  const [timeLeft, setTimeLeft] = useState(QUESTION_TIME);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const startedQuestionIdsRef = useRef<Set<string>>(new Set());
+
+  const [mode, setMode] = useState<StepMode>('loading');
+  const [timeLeft, setTimeLeft] = useState(0);
   const [displayWidth, setDisplayWidth] = useState('0%');
+  const [questionSet, setQuestionSet] = useState<QuestionSetDetail | null>(null);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(questionNumber - 1);
+  const [audioUrl, setAudioUrl] = useState('');
+  const [error, setError] = useState('');
+
+  async function startRecording() {
+    if (!questionSet) return;
+
+    const currentQuestion = questionSet.question_timings[currentQuestionIndex];
+    if (!currentQuestion) return;
+
+    if (startedQuestionIdsRef.current.has(currentQuestion.id)) return;
+    startedQuestionIdsRef.current.add(currentQuestion.id);
+
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    streamRef.current = stream;
+    chunksRef.current = [];
+
+    const recorder = new MediaRecorder(stream);
+    recorderRef.current = recorder;
+
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        chunksRef.current.push(event.data);
+      }
+    };
+
+    recorder.onstop = async () => {
+      const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+
+      stream.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+
+      try {
+        await ApiService.uploadAnswer({
+          audio: blob,
+          question_set_id: questionSet.id,
+          question_id: currentQuestion.id,
+        });
+      } catch (err) {
+        console.error('Ошибка загрузки ответа:', err);
+      }
+    };
+
+    recorder.start();
+  }
+
+  function stopRecording() {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+
+    recorderRef.current = null;
+  }
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setTimeLeft((prev) => {
-        const next = prev - 1;
+    async function loadAudio() {
+      try {
+        setMode('loading');
 
-        if (next < 0) {
-          if (mode === 'question') {
-            setMode('recording');
-            setDisplayWidth('0%');
-            return RECORD_TIME;
-          } else {
-            onFinish();
-            clearInterval(id);
-            return 0;
+        const sets = await ApiService.getQuestionSets();
+
+        const selectedSet =
+          sets.find((set) => set.topic === topicTitle) ||
+          sets.find((set) => set.topic.toLowerCase() === topicTitle.toLowerCase()) ||
+          sets[0];
+
+        if (!selectedSet) {
+          throw new Error('Аудио для интервью не найдено');
+        }
+
+        const detail = await ApiService.getQuestionSetDetail(selectedSet.id);
+
+        if (!detail) {
+          throw new Error('Данные интервью не найдены');
+        }
+
+        if (!detail.question_timings?.length) {
+          throw new Error('Таймкоды вопросов не найдены');
+        }
+
+        setQuestionSet(detail);
+        setAudioUrl(ApiService.getAudioUrlFromPath(detail.audio_url));
+        setCurrentQuestionIndex(questionNumber - 1);
+        setDisplayWidth('0%');
+        setMode('question');
+      } catch (err: any) {
+        setError(err.message || 'Не удалось загрузить аудио');
+        setMode('error');
+      }
+    }
+
+    loadAudio();
+
+    return () => {
+      stopRecording();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, [topicTitle, questionNumber]);
+
+  useEffect(() => {
+    if (!audioUrl) return;
+    if (!audioRef.current) return;
+    if (!questionSet?.question_timings?.length) return;
+
+    const firstQuestionStart =
+      questionSet.question_timings[questionNumber - 1]?.starts_at_seconds ??
+      questionSet.question_timings[0].starts_at_seconds;
+
+    audioRef.current.currentTime = firstQuestionStart;
+
+    audioRef.current.play().catch((err) => {
+      console.log('Autoplay заблокирован браузером, нажмите Play вручную:', err);
+    });
+  }, [audioUrl, questionSet, questionNumber]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !questionSet?.question_timings?.length) return;
+
+    const handleTimeUpdate = async () => {
+      const currentQuestion = questionSet.question_timings[currentQuestionIndex];
+      if (!currentQuestion) return;
+
+      const currentTime = audio.currentTime;
+      const recordingStart = currentQuestion.answer_starts_at_seconds;
+      const recordingEnd = getRecordingEndSeconds(questionSet, currentQuestionIndex);
+
+      if (mode === 'question') {
+        const secondsToRecording = Math.max(0, Math.ceil(recordingStart - currentTime));
+        setTimeLeft(secondsToRecording);
+
+        if (currentTime >= recordingStart) {
+          setMode('recording');
+          setDisplayWidth('0%');
+
+          try {
+            await startRecording();
+          } catch (err: any) {
+            setError(err.message || 'Не удалось начать запись');
+            setMode('error');
           }
         }
+      }
 
-        if (mode === 'recording') {
-          const progress = ((RECORD_TIME - next) / RECORD_TIME) * 100;
-          setDisplayWidth(`${progress}%`);
+      if (mode === 'recording') {
+        const duration = Math.max(1, recordingEnd - recordingStart);
+        const left = Math.max(0, Math.ceil(recordingEnd - currentTime));
+        const progress = Math.min(100, ((duration - left) / duration) * 100);
+
+        setTimeLeft(left);
+        setDisplayWidth(`${progress}%`);
+
+        if (currentTime >= recordingEnd) {
+          stopRecording();
+
+          const hasNextQuestion = Boolean(
+            questionSet.question_timings[currentQuestionIndex + 1]
+          );
+
+          if (hasNextQuestion) {
+            setCurrentQuestionIndex((prev) => prev + 1);
+            setMode('question');
+            setDisplayWidth('0%');
+          } else {
+            onFinish();
+          }
         }
+      }
+    };
 
-        return next;
-      });
-    }, 1000);
+    audio.addEventListener('timeupdate', handleTimeUpdate);
 
-    return () => clearInterval(id);
-  }, [mode, onFinish]);
+    return () => {
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+    };
+  }, [questionSet, currentQuestionIndex, mode, onFinish]);
+
+  const handleFinish = () => {
+    stopRecording();
+    onFinish();
+  };
 
   const isRecording = mode === 'recording';
+  const isLoading = mode === 'loading';
+  const isError = mode === 'error';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0 }}>
-      <div style={s.topContent}>
-        <div style={{ flex: 1 }}>
-          <h1 style={s.h1}>ЕГЭ; Задание 3. Interview</h1>
-          <p style={{ ...s.subtitle, color: isRecording ? '#E67E22' : colors.activeText }}>
-            {isRecording ? 'Идет запись ответа...' : 'Слушайте вопрос'}
-          </p>
-        </div>
-      </div>
+    <div className={styles.screenWrapper}>
+      <ScreenHeader
+        subtitle={
+          isLoading
+            ? 'Загрузка аудио...'
+            : isError
+              ? 'Ошибка загрузки аудио'
+              : isRecording
+                ? 'Идет запись ответа...'
+                : 'Слушайте вопрос'
+        }
+        subtitleColor={isRecording ? '#E67E22' : colors.activeText}
+      />
 
-      <div style={{ ...s.whiteSheet, margin: 0, flex: 1, padding: '40px', display: 'flex', flexDirection: 'column' }}>
-        <div style={styles.taskCard}>
-          <div style={styles.taskContent}>
-            <div style={{ ...styles.badge, backgroundColor: colors.activeText }}>3</div>
-            <p style={styles.taskText}>Task 3. Interviewer: question {questionNumber}</p>
+      <div style={whiteSheetStyle}>
+        <div className={styles.taskCard}>
+          <div className={styles.taskContent}>
+            <div
+              className={styles.badge}
+              style={{ backgroundColor: colors.activeText }}
+            >
+              3
+            </div>
+
+            <p className={styles.taskText}>
+              {questionSet
+                ? `Task 3. Interviewer: question ${currentQuestionIndex + 1}`
+                : `Task 3. Interviewer: question ${questionNumber}`}
+            </p>
           </div>
 
-          <div style={styles.controlsRow}>
-            <div style={{ 
-              ...styles.progressBarWrapper,
-              backgroundColor: isRecording ? '#1E293B' : '#2C3E50',
-            }}>
-              <div style={styles.statusLabel}>
-                <img 
-                  src="/asserts/Microfon.png" 
-                  alt="mic" 
-                  style={{ 
-                    ...styles.micIcon, 
-                    filter: isRecording 
-                      ? 'brightness(0) invert(1) sepia(1) saturate(5000%) hue-rotate(0deg)' 
-                      : 'brightness(0) invert(1)',
-                  }} 
+          {questionSet?.intro && (
+            <p className={styles.taskText}>
+              {questionSet.intro}
+            </p>
+          )}
+
+          {audioUrl && (
+            <audio
+              ref={audioRef}
+              src={audioUrl}
+              controls
+              preload="auto"
+              style={{ width: '100%', marginTop: 16 }}
+            />
+          )}
+
+          {isError && (
+            <p className={styles.taskText}>
+              {error}
+            </p>
+          )}
+
+          <div className={styles.controlsRow}>
+            <div
+              className={styles.progressBar}
+              data-recording={isRecording}
+            >
+              <div className={styles.barLabel}>
+                <img
+                  src="/asserts/Microfon.png"
+                  alt="Микрофон"
+                  className={styles.micIcon}
+                  data-recording={isRecording}
                 />
-                <span style={styles.preparationText}>
-                  {isRecording ? 'Recording' : 'Listening'}
+
+                <span className={styles.barLabelText}>
+                  {isLoading ? 'Loading' : isRecording ? 'Recording' : 'Listening'}
                 </span>
               </div>
 
-              <div style={styles.barBackground}>
-                <div style={{ 
-                  ...styles.barFill, 
-                  width: isRecording ? displayWidth : '0%',
-                  backgroundColor: isRecording ? '#E67E22' : 'transparent',
-                  transition: 'none',
-                }} />
+              <div className={styles.barTrack}>
+                <div
+                  className={styles.barFill}
+                  style={{
+                    width: isRecording ? displayWidth : '0%',
+                    backgroundColor: isRecording ? '#E67E22' : 'transparent',
+                  }}
+                />
               </div>
 
-              <div style={styles.timer}>
+              <div className={styles.timer}>
                 00:{String(timeLeft).padStart(2, '0')}
               </div>
             </div>
 
             <button
+              className={styles.finishBtn}
               disabled={!isRecording}
-              onClick={isRecording ? onFinish : undefined}
-              style={{ 
-                ...styles.finishBtn, 
-                backgroundColor: isRecording ? '#3182CE' : '#929EAC',
-                cursor: isRecording ? 'pointer' : 'not-allowed',
-                opacity: isRecording ? 1 : 0.8,
-              }}
+              onClick={isRecording ? handleFinish : undefined}
+              style={{ backgroundColor: isRecording ? '#3182CE' : '#929EAC' }}
             >
               Завершить
             </button>
@@ -126,113 +329,4 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
       </div>
     </div>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  taskCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: '24px',
-    padding: '40px',
-    boxShadow: '0 10px 30px rgba(0,0,0,0.05), 0 1px 8px rgba(0,0,0,0.02)',
-    border: '1px solid rgba(0,0,0,0.03)',
-    fontFamily: "'Roboto', system-ui, sans-serif",
-  },
-  taskContent: {
-    display: 'flex',
-    gap: '15px',
-    marginBottom: '116px',
-  },
-  badge: {
-    width: '28px',
-    height: '28px',
-    borderRadius: '50%',
-    color: '#fff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '14px',
-    fontWeight: '700',
-    flexShrink: 0,
-  },
-  taskText: {
-    margin: 0,
-    fontSize: '24px',
-    lineHeight: '1.5',
-    color: '#334155',
-  },
-  controlsRow: {
-    display: 'flex',
-    alignItems: 'stretch',
-    gap: '12px',
-  },
-  progressBarWrapper: {
-    flex: 1,
-    display: 'flex',
-    alignItems: 'center',
-    borderRadius: '10px',
-    overflow: 'hidden',
-    borderTop: '4px solid #1a2b3c',
-    borderBottom: '4px solid #1a2b3c',
-    borderLeft: '1px solid #1a2b3c',
-    borderRight: '1px solid #1a2b3c',
-    height: '44px',
-    boxSizing: 'border-box' as const,
-  },
-  statusLabel: {
-    color: '#fff',
-    padding: '0 16px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    flexShrink: 0,
-    borderRight: '1px solid rgba(255,255,255,0.15)',
-    height: '100%',
-  },
-  micIcon: {
-    width: '18px',
-    height: '18px',
-    objectFit: 'contain' as const,
-  },
-  preparationText: {
-    fontSize: '14px',
-    fontWeight: '600',
-    color: '#fff',
-    whiteSpace: 'nowrap' as const,
-    fontFamily: "'Roboto', system-ui, sans-serif",
-  },
-  barBackground: {
-    flex: 1,
-    height: '100%',
-    backgroundColor: '#D8E6F5',
-    position: 'relative' as const,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: '100%',
-  },
-  timer: {
-    padding: '0 16px',
-    fontWeight: '700',
-    color: '#fff',
-    fontSize: '16px',
-    fontFamily: "'Roboto', monospace",
-    minWidth: '64px',
-    textAlign: 'right' as const,
-    flexShrink: 0,
-    borderLeft: '1px solid rgba(255,255,255,0.15)',
-    height: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  finishBtn: {
-    padding: '10px 20px',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '8px',
-    fontWeight: '600',
-    fontSize: '14px',
-    fontFamily: "'Roboto', system-ui, sans-serif",
-    flexShrink: 0,
-  },
 };

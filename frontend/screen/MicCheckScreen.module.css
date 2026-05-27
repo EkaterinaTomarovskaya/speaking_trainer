@@ -1,0 +1,220 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.layout {
+  display: flex;
+  gap: 40px;
+  width: 100%;
+}
+
+.mainZone {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet {
+  background-color: #f1f8ff;
+  border-radius: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+  padding: 40px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Карточка проверки микрофона */
+.alertCard {
+  border-radius: 12px;
+  padding: 24px 32px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.alertText {
+  font-size: 23px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.highlight {
+  font-weight: 600;
+}
+
+/* Индикатор громкости */
+.viz {
+  margin-top: 5px;
+  padding: 16px;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  border: 1px solid #eee;
+}
+
+.vizHeader {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.vizStatus {
+  font-weight: 600;
+}
+
+.track {
+  width: 100%;
+  height: 10px;
+  background-color: #e2e8f0;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  transition: width 0.05s linear;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn {
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 28px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.backBtn {
+  background: none;
+  border: none;
+  margin-top: 40px;
+  cursor: pointer;
+  font-size: 16px;
+  width: fit-content;
+}
+
+/* Боковая панель */
+.sidebar {
+  width: 500px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  margin-top: -135px;
+  height: calc(100vh - 60px);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+}
+
+.sidebarTitle {
+  margin: 0 0 15px 0;
+  font-size: 22px;
+  font-weight: 700;
+  padding-left: 10px;
+}
+
+.scrollContainer {
+  display: flex;
+  flex-direction: column;
+  padding: 15px 20px 40px 15px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Стили карточки темы */
+.topicCard {
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  margin-bottom: 40px;
+  opacity: 0.85;
+}
+
+.topicCard:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  transform: scale(1.02);
+  opacity: 1;
+}
+
+.topicCardActive {
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  transform: scale(1.02);
+  z-index: 2;
+  opacity: 1;
+}
+
+.imgBox {
+  width: 100%;
+  height: 180px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px 20px 0 0;
+}
+
+.img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.info {
+  padding: 20px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 700;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.desc {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Адаптив */
+@media (max-width: 1100px) {
+  .layout {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    position: static;
+    margin-top: 0;
+    height: auto;
+  }
+}

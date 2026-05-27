@@ -1,67 +1,66 @@
 'use client';
-
 import React from 'react';
 import { InterviewCard } from '../components/InterviewCard';
 import { SearchSection } from '../components/SearchSection';
 import { ThemeColors } from '../theme/colors';
+import styles from './TopicScreen.module.css'; // Импорт нового файла стилей
 
 interface TopicsScreenProps {
-  filteredTopics: any[];
+  filteredTopics: { title: string; img: string; desc: string }[];
   searchQuery: string;
   onSearchChange: (val: string) => void;
   onCardClick: (title: string) => void;
   colors: ThemeColors;
   isMobile: boolean;
   columns: number;
-  s: any; 
 }
 
 export const TopicsScreen: React.FC<TopicsScreenProps> = ({
-  filteredTopics, searchQuery, onSearchChange, onCardClick, colors, isMobile, columns, s
+  filteredTopics,
+  searchQuery,
+  onSearchChange,
+  onCardClick,
+  colors,
+  isMobile,
+  columns,
 }) => {
   return (
     <>
-      <div style={s.topContent}>
+      <div className={styles.topContent} data-mobile={isMobile}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={s.h1}>
+          <h1 className={styles.h1} data-mobile={isMobile}>
             ЕГЭ; <span style={{ whiteSpace: 'nowrap' }}>Задание 3.</span> Interview
           </h1>
-          <p style={s.subtitle}>Выберите тему</p>
+          <p className={styles.subtitle} data-mobile={isMobile}>Выберите тему</p>
         </div>
-        
-        <SearchSection 
-          colors={colors} 
-          isMobile={isMobile} 
+
+        <SearchSection
+          colors={colors}
           value={searchQuery}
           onChange={onSearchChange}
         />
       </div>
 
-      <section style={s.whiteSheet}>
-        {/* Сетка с фиксированным количеством колонок для одинакового размера */}
-        <div style={{
-          ...s.cardGrid,
-          gridTemplateColumns: `repeat(${columns}, 1fr)`,
-          alignItems: 'stretch' // Растягивает карточки, чтобы они были одной высоты в ряду
-        }}>
+      <section className={styles.whiteSheet} data-mobile={isMobile}>
+        <div 
+          className={styles.cardGrid} 
+          data-mobile={isMobile}
+          style={{ '--columns': columns } as React.CSSProperties} // Динамически передаем columns
+        >
           {filteredTopics.length > 0 ? (
-            filteredTopics.map((item, index) => (
-              <div 
-                key={index} 
-                onClick={() => onCardClick(item.title)} 
-                style={{ cursor: 'pointer', display: 'flex' }}
-              >
-                <InterviewCard 
-                  title={item.title}
-                  img={item.img}
-                  desc={item.desc}
-                  micIcon="/asserts/Microfon.png"
-                  colors={colors}
-                />
-              </div>
+            filteredTopics.map((item) => (
+              <InterviewCard
+                key={item.title}
+                title={item.title}
+                img={item.img}
+                desc={item.desc}
+                micIcon="/asserts/Microfon.png"
+                colors={colors}
+                onClick={() => onCardClick(item.title)}
+              />
             ))
           ) : (
-            <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: '#64748B' }}>
+            <div className={styles.empty}>
               Ничего не найдено по вашему запросу
             </div>
           )}
