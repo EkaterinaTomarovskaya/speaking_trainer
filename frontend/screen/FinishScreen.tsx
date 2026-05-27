@@ -1,58 +1,105 @@
 'use client';
-
-import React from 'react';
+import React, { useState } from 'react';
 import { ThemeColors } from '../theme/colors';
+import { ScreenHeader, whiteSheetStyle } from './ScreenHeader';
+import { ApiService, AnswerResponse, FeedbackResponse } from '../api/api';
+import styles from './FinishScreen.module.css';
 
 interface FinishScreenProps {
   colors: ThemeColors;
-  s: Record<string, React.CSSProperties>;
   topicTitle: string;
+  answerId?: string;
   onShowResults?: () => void;
   onGoHome?: () => void;
 }
 
 export const FinishScreen: React.FC<FinishScreenProps> = ({
   colors,
-  s,
   topicTitle,
+  answerId,
   onShowResults,
   onGoHome,
 }) => {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0 }}>
-      <div style={s.topContent}>
-        <div style={{ flex: 1 }}>
-          <h1 style={s.h1}>ЕГЭ; Задание 3. Interview</h1>
-          <p style={{ ...s.subtitle, color: colors.activeText }}>Тестирование завершено</p>
-        </div>
-      </div>
+  const [loading, setLoading] = useState(false);
+  const [answer, setAnswer] = useState<AnswerResponse | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackResponse | null>(null);
+  const [error, setError] = useState('');
 
-      <div style={{ ...s.whiteSheet, margin: 0, flex: 1, padding: '40px', display: 'flex', flexDirection: 'column' }}>
-        <div style={cardStyle}>
-          <div style={contentBoxStyle}>
-            <h2 style={titleStyle}>Thank you for the interview</h2>
-            <div style={buttonsStyle}>
+  const handleShowResults = async () => {
+    if (!answerId) {
+      onShowResults?.();
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError('');
+
+      const [answerData, feedbackData] = await Promise.all([
+        ApiService.getAnswer(answerId),
+        ApiService.getFeedbackByAnswer(answerId),
+      ]);
+
+      setAnswer(answerData);
+      setFeedback(feedbackData);
+
+      onShowResults?.();
+    } catch (err: any) {
+      setError(err.message || 'Не удалось загрузить результаты');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className={styles.wrapper}>
+      <ScreenHeader subtitle="Тестирование завершено" subtitleColor={colors.activeText} />
+      
+      <div style={whiteSheetStyle}>
+        <div className={styles.card}>
+          <div className={styles.contentBox}>
+            <h2 className={styles.title}>Thank you for the interview</h2>
+
+            {topicTitle && (
+              <p className={styles.text}>
+                Topic: {topicTitle}
+              </p>
+            )}
+
+            {error && (
+              <p className={styles.text} style={{ color: '#dc2626' }}>
+                {error}
+              </p>
+            )}
+
+            {answer && (
+              <div className={styles.resultBox}>
+                <p className={styles.text}>Answer status: {answer.status}</p>
+                <p className={styles.text}>Answer ID: {answer.id}</p>
+              </div>
+            )}
+
+            {feedback && (
+              <div className={styles.resultBox}>
+                <pre className={styles.text}>
+                  {JSON.stringify(feedback, null, 2)}
+                </pre>
+              </div>
+            )}
+
+            <div className={styles.buttons}>
               <button
-                onClick={onShowResults}
-                style={primaryBtnStyle}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor = '#2563EB';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor = '#3B82F6';
-                }}
+                onClick={handleShowResults}
+                className={styles.primaryBtn}
+                disabled={loading}
               >
-                Показать результаты
+                {loading ? 'Загрузка...' : 'Показать результаты'}
               </button>
+
               <button
                 onClick={onGoHome}
-                style={secondaryBtnStyle}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor = '#F1F5F9';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor = '#ffffff';
-                }}
+                className={styles.secondaryBtn}
+                disabled={loading}
               >
                 Вернуться на главную
               </button>
@@ -62,70 +109,4 @@ export const FinishScreen: React.FC<FinishScreenProps> = ({
       </div>
     </div>
   );
-};
-
-const cardStyle: React.CSSProperties = {
-  backgroundColor: '#ffffff',
-  borderRadius: '24px',
-  padding: '80px 230px',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.05), 0 1px 8px rgba(0,0,0,0.02)',
-  maxWidth: '1000px',
-  width: '100%',
-  margin: '0 auto',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: '1px solid rgba(0,0,0,0.03)',
-};
-
-const contentBoxStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  textAlign: 'center',
-};
-
-const titleStyle: React.CSSProperties = {
-  fontSize: '28px',
-  marginBottom: '32px',
-  color: '#2D3E50',
-  fontWeight: '700',
-  fontFamily: "'Roboto', system-ui, sans-serif",
-};
-
-const buttonsStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '12px',
-  width: '100%',
-  alignItems: 'center',
-};
-
-const primaryBtnStyle: React.CSSProperties = {
-  width: '220px',
-  padding: '12px 24px',
-  backgroundColor: '#3B82F6',
-  color: '#ffffff',
-  border: 'none',
-  borderRadius: '8px',
-  fontSize: '15px',
-  fontWeight: '600',
-  fontFamily: "'Roboto', system-ui, sans-serif",
-  cursor: 'pointer',
-  transition: 'background-color 0.15s ease',
-};
-
-const secondaryBtnStyle: React.CSSProperties = {
-  width: '220px',
-  padding: '12px 24px',
-  backgroundColor: '#ffffff',
-  color: '#334155',
-  border: '1.5px solid #CBD5E1',
-  borderRadius: '8px',
-  fontSize: '15px',
-  fontWeight: '600',
-  fontFamily: "'Roboto', system-ui, sans-serif",
-  cursor: 'pointer',
-  transition: 'background-color 0.15s ease',
 };

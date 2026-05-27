@@ -1,0 +1,112 @@
+.sidebar {
+  width: 270px;
+  background-color: #F1F8FF;
+  border-right: 1px solid var(--border-color);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Пункт меню */
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px 12px 40px;
+  cursor: pointer;
+}
+
+.menuItem:first-child {
+  padding-top: 42px;
+}
+
+.menuItem:hover {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.menuItemLabel {
+  font-size: 17px;
+  color: #64748B;
+}
+
+.menuItemLabel[data-active="true"] {
+  color: #1E293B;
+  font-weight: 600;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+/* Разделитель */
+.divider {
+  height: 1px;
+  width: 100%;
+  background-color: var(--border-color);
+  margin: 10px 0;
+}
+
+/* Список заданий */
+.subList {
+  position: relative;
+  margin: 4px 0 16px 50px;
+}
+
+.verticalLine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: var(--border-color);
+}
+
+.subItem {
+  display: flex;
+  align-items: center;
+  position: relative;
+  margin: 4px 0;
+  cursor: pointer;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  position: absolute;
+  left: -4px;
+  z-index: 2;
+  background-color: var(--border-color);
+  transition: background-color 0.2s ease;
+}
+
+.dot[data-active="true"] {
+  background-color: #334155;
+}
+
+/* Текст задания */
+.subItemLabel {
+  margin-left: 24px;
+  padding: 8px 16px;
+  padding-right: 75px;
+  border-radius: 12px;
+  font-size: 16px;
+  color: #64748B;
+  white-space: nowrap;
+  width: fit-content;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.subItemLabel[data-active="true"] {
+  background-color: var(--sidebar-active-bg);
+  color: var(--active-text);
+  font-weight: 600;
+}

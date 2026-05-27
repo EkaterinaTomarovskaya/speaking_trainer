@@ -1,6 +1,10 @@
+import os
+from fastapi import FastAPI, Request, Response, Body
 import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+import httpx
 
 from app.api.answers import answers_router
 from app.api.auth import auth_router
@@ -32,7 +36,18 @@ app.include_router(answers_router)
 app.include_router(auth_router)
 app.include_router(feedback_router)
 app.include_router(questions_router)
+AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://auth-service:8001")
 
+# Модели для Swagger
+class RegisterRequest(BaseModel):
+    email: str
+    username: str
+    password: str
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+app.include_router(questions_router)
 
 @app.get("/health")
 async def health_check():
@@ -44,16 +59,67 @@ async def live_check():
     return {"ok": True, "service": "api-gateway"}
 
 
-async def check_service(url: str) -> dict:
+@app.get("/api/status")
+async def status():
+    return {"ready": True, "message": "API Gateway is ready"}
+
+@app.post("/auth/register")
+async def proxy_register(data: RegisterRequest):
+    """Регистрация нового пользователя"""
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f"{AUTH_SERVICE_URL}/auth/register",
+            json=data.dict(),
+            headers={"Content-Type": "application/json"}
+        )
+        return Response(
+            content=response.content,
+            status_code=response.status_code,
+            headers=dict(response.headers)
+        )
+
+@app.post("/auth/login")
+async def proxy_login(data: LoginRequest):
+    """Вход пользователя"""
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f"{AUTH_SERVICE_URL}/auth/login",
+            json=data.dict(),
+            headers={"Content-Type": "application/json"}
+        )
+        return Response(
+            content=response.content,
+            status_code=response.status_code,
+            headers=dict(response.headers)
+        )
+
+@app.get("/auth/me")
+async def proxy_me(authorization: str = Body(None, embed=True)):
+    """Получить данные текущего пользователя (требуется токен)"""
+    async with httpx.AsyncClient() as client:
+        headers = {"Authorization": authorization} if authorization else {}
+        response = await client.get(
+            f"{AUTH_SERVICE_URL}/auth/me",
+            headers=headers
+        )
+        return Response(
+            content=response.content,
+            status_code=response.status_code,
+            headers=dict(response.headers)
+        )
+    questions_status = {
+        "ok": False,
+        "detail": "not checked",
+    }
     try:
         async with httpx.AsyncClient(timeout=3) as client:
-            response = await client.get(f"{url}/health/ready")
-        return {
+            response = await client.get(f"{settings.questions_service_url}/health/ready")
+        questions_status = {
             "ok": response.is_success,
             "status_code": response.status_code,
         }
     except httpx.HTTPError as exc:
-        return {
+        questions_status = {
             "ok": False,
             "error": exc.__class__.__name__,
         }
@@ -78,6 +144,11 @@ async def status():
             "answers-service": answers_status,
             "ai-feedback-service": ai_feedback_status,
             "auth-service": auth_status,
+    ready = questions_status["ok"]
+    return {
+        "ready": ready,
+        "service": "api-gateway",
+        "dependencies": {
             "questions-service": questions_status,
         },
     }
