@@ -7,6 +7,8 @@ class Settings:
     client_origins: list[str]
     client_origin_regex: str | None
     auth_service_url: str
+    answers_service_url: str
+    ai_feedback_service_url: str
     questions_service_url: str
 
 
@@ -26,6 +28,14 @@ def get_settings() -> Settings:
         auth_service_url=os.getenv(
             "AUTH_SERVICE_URL",
             "http://auth-service:8000",
+        ),
+        answers_service_url=os.getenv(
+            "ANSWERS_SERVICE_URL",
+            "http://answers-service:8000",
+        ),
+        ai_feedback_service_url=os.getenv(
+            "AI_FEEDBACK_SERVICE_URL",
+            "http://ai-feedback-service:8000",
         ),
         questions_service_url=os.getenv(
             "QUESTIONS_SERVICE_URL",

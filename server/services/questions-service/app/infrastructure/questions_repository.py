@@ -1,3 +1,5 @@
+import re
+
 import psycopg
 from psycopg.rows import dict_row
 
@@ -91,6 +93,30 @@ def get_question_set(question_set_id: str) -> dict | None:
     }
 
 
+def get_question(question_id: str) -> dict | None:
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, question_set_id, text
+                FROM questions
+                WHERE id = %s
+                """,
+                (question_id,),
+            )
+            question = cursor.fetchone()
+
+    if question is None:
+        return None
+
+    return {
+        "id": question["id"],
+        "question_set_id": question["question_set_id"],
+        "question_number": _parse_question_number(question["id"]),
+        "text": question["text"],
+    }
+
+
 def get_question_set_audio(question_set_id: str) -> dict | None:
     with get_connection() as connection:
         with connection.cursor() as cursor:
@@ -111,3 +137,10 @@ def get_question_set_audio(question_set_id: str) -> dict | None:
         "source_audio_file": row["source_audio_file"],
         "object_key": row["audio_object_key"],
     }
+
+
+def _parse_question_number(question_id: str) -> int | None:
+    match = re.search(r"_q(\d+)$", question_id)
+    if match is None:
+        return None
+    return int(match.group(1))
