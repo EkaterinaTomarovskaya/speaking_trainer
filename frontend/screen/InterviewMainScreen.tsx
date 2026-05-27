@@ -1,4 +1,5 @@
 'use client';
+
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '../components/header';
@@ -16,12 +17,34 @@ import { FinishScreen } from './FinishScreen';
 import { UnderDevelopmentScreen } from './UnderDevelopmentScreen';
 import { AuthScreen } from './LoginScreen';
 import { RegisterScreen } from './RegisterScreen';
+import { InterviewResultsScreen } from './InterviewResultsScreen';
+import { InterviewQuestionResultScreen } from './InterviewQuestionResultScreen';
 import styles from './InterviewMainScreen.module.css';
 import { ApiService, UserProfile } from '../api/api';
 
-type Screen = 'topics' | 'mic-check' | 'auth' | 'register' | 'countdown' | 'interview' | 'prepare' | 'starttest' | 'recording' | 'finish';
+type Screen =
+  | 'topics'
+  | 'mic-check'
+  | 'auth'
+  | 'register'
+  | 'countdown'
+  | 'interview'
+  | 'prepare'
+  | 'starttest'
+  | 'recording'
+  | 'finish'
+  | 'results'
+  | 'question-result';
 
-const NO_SCROLL_SCREENS: Screen[] = ['mic-check', 'countdown', 'interview', 'prepare', 'auth', 'register'];
+const NO_SCROLL_SCREENS: Screen[] = [
+  'mic-check',
+  'countdown',
+  'interview',
+  'prepare',
+  'auth',
+  'register',
+];
+
 const INTERNAL_SCROLL_SCREENS: Screen[] = ['mic-check'];
 
 function getColumnsCount(width: number): number {
@@ -37,9 +60,13 @@ interface ScreenProps {
   columns: number;
   searchQuery: string;
   filteredTopics: typeof TOPICS;
+  answerIds: string[];
+  resultQuestionIndex: number;
   onSearchChange: (q: string) => void;
   navigateTo: (step: Screen, topic?: string) => void;
   setSelectedTopic: (t: string) => void;
+  setAnswerIds: (ids: string[]) => void;
+  setResultQuestionIndex: (index: number) => void;
   onAuthSuccess: () => void;
 }
 
@@ -57,6 +84,7 @@ function renderScreen(screen: Screen, p: ScreenProps) {
           columns={p.columns}
         />
       );
+
     case 'mic-check':
       return (
         <MicCheckScreen
@@ -67,6 +95,7 @@ function renderScreen(screen: Screen, p: ScreenProps) {
           onSuccess={() => p.navigateTo('countdown')}
         />
       );
+
     case 'countdown':
       return (
         <InterviewProcess
@@ -103,25 +132,52 @@ function renderScreen(screen: Screen, p: ScreenProps) {
         />
       );
 
-    case 'recording':
-      return (
-        <InterviewRecording
-          colors={p.colors}
-          onFinish={() => p.navigateTo('finish')}
-          questionNumber={1}
-          topicTitle={p.selectedTopic}
-        />
-      );
+case 'recording':
+  return (
+    <InterviewRecording
+      colors={p.colors}
+      onFinish={() => p.navigateTo('finish')}
+      onAnswersReady={(ids) => {
+        p.setAnswerIds(ids);
+        sessionStorage.setItem('answerIds', JSON.stringify(ids));
+      }}
+      questionNumber={1}
+      topicTitle={p.selectedTopic}
+    />
+  );
 
     case 'finish':
       return (
         <FinishScreen
           colors={p.colors}
           topicTitle={p.selectedTopic}
-          onShowResults={() => p.navigateTo('topics')}
+          onShowResults={() => p.navigateTo('results')}
           onGoHome={() => p.navigateTo('topics', '')}
         />
       );
+
+    case 'results':
+      return (
+        <InterviewResultsScreen
+          colors={p.colors}
+          topicTitle={p.selectedTopic}
+          onNext={() => {
+            p.setResultQuestionIndex(0);
+            p.navigateTo('question-result');
+          }}
+        />
+      );
+
+    case 'question-result': {
+  return (
+    <InterviewQuestionResultScreen
+      colors={p.colors}
+      answerIds={p.answerIds}
+      onBack={() => p.navigateTo('results')}
+      onNext={() => p.navigateTo('topics')}
+    />
+  );
+}
 
     case 'auth':
       return (
@@ -151,13 +207,15 @@ export default function InterviewMainScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Основные состояния экрана
   const [currentScreen, setCurrentScreen] = useState<Screen>('topics');
   const [selectedTopic, setSelectedTopic] = useState('');
   const [activeTask, setActiveTask] = useState(3);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
+
+  const [answerIds, setAnswerIds] = useState<string[]>([]);
+  const [resultQuestionIndex, setResultQuestionIndex] = useState(0);
 
   const [backendTopics, setBackendTopics] = useState<typeof TOPICS>(TOPICS);
 
@@ -214,6 +272,7 @@ export default function InterviewMainScreen() {
         console.error('Ошибка запроса тем, используем локальный запасной вариант:', error);
       }
     }
+
     loadTopics();
   }, []);
 
@@ -257,11 +316,11 @@ export default function InterviewMainScreen() {
     };
 
     handleResize();
+
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Управление блокировкой скролла страницы
   useEffect(() => {
     const shouldLock = NO_SCROLL_SCREENS.includes(currentScreen);
     const overflowValue = shouldLock ? 'hidden' : '';
@@ -275,22 +334,27 @@ export default function InterviewMainScreen() {
     };
   }, [currentScreen]);
 
-  // Клик по заданию
-  const handleSidebarTaskSelect = useCallback((id: number) => {
+  const handleSidebarTaskSelect = useCallback(
+    (id: number) => {
       setActiveTask(id);
+
       if (id === 3) {
         router.push('?step=topics&task=3');
       } else {
         router.push(`?task=${id}`);
       }
+
       if (window.innerWidth < 1024) {
         setIsSidebarOpen(false);
       }
-  }, [router]);
+    },
+    [router]
+  );
 
-  // Фильтрация тем по поисковому запросу
   const filteredTopics = useMemo(() => {
-    return backendTopics.filter((t) => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
+    return backendTopics.filter((t) =>
+      t.title.toLowerCase().includes(searchQuery.toLowerCase())
+    );
   }, [searchQuery, backendTopics]);
 
   const noScroll = NO_SCROLL_SCREENS.includes(currentScreen);
@@ -303,9 +367,13 @@ export default function InterviewMainScreen() {
     columns,
     searchQuery,
     filteredTopics,
+    answerIds,
+    resultQuestionIndex,
     onSearchChange: setSearchQuery,
     navigateTo,
     setSelectedTopic,
+    setAnswerIds,
+    setResultQuestionIndex,
     onAuthSuccess: handleAuthSuccess,
   };
 
@@ -352,7 +420,6 @@ export default function InterviewMainScreen() {
           data-internal-scroll={internalScroll}
           data-no-scroll={!internalScroll && noScroll}
         >
-          {/* Рендерим auth или register на любом экране */}
           {currentScreen === 'auth' || currentScreen === 'register' ? (
             renderScreen(currentScreen, screenProps)
           ) : activeTask !== 3 ? (
