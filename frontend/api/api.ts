@@ -74,20 +74,38 @@ export interface QuestionSetDetail extends QuestionSetSummary {
 
 export interface AnswerResponse {
   id: string;
-  user_id?: string;
+  user_id: string;
   question_set_id: string;
-  question_id?: string;
-  audio_object_key?: string;
-  audio_content_type?: string;
-  audio_size_bytes?: number;
-  transcription?: string;
-  status?: string;
-  created_at?: string;
+  question_id?: string | null;
+  audio_object_key: string;
+  audio_content_type: string;
+  audio_size_bytes: number;
+  transcription?: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface FeedbackCriterion {
+  title: string;
+  score: number;
+  max_score: number;
+  comment: string;
 }
 
 export interface FeedbackResponse {
-  answer_id?: string;
-  [key: string]: any;
+  answer_id: string;
+  question_id: string;
+  question_number: number;
+  question_text: string;
+  transcription: string;
+  total_score: number;
+  max_score: number;
+  criteria: {
+    communication: FeedbackCriterion;
+    organization: FeedbackCriterion;
+    language: FeedbackCriterion;
+  };
+  recommendations: string[];
 }
 
 export interface UploadAnswerParams {
@@ -172,7 +190,7 @@ export const ApiService = {
       body: JSON.stringify(data),
     });
 
-    if (response.access_token) saveToken(response.access_token);
+    saveToken(response.access_token);
     return response;
   },
 
@@ -182,7 +200,7 @@ export const ApiService = {
       body: JSON.stringify(data),
     });
 
-    if (response.access_token) saveToken(response.access_token);
+    saveToken(response.access_token);
     return response;
   },
 
