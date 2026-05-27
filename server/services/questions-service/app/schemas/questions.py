@@ -17,3 +17,24 @@ class QuestionSetSummary(BaseModel):
         ]
     )
     audio_url: str = Field(examples=["/api/questions/audio_001_216725/audio"])
+
+
+class QuestionTiming(BaseModel):
+    id: str = Field(examples=["audio_001_216725_q1"])
+    starts_at_seconds: float = Field(
+        examples=[24.1],
+        description="Time when the interviewer starts speaking this question in the audio.",
+    )
+    answer_starts_at_seconds: float = Field(
+        examples=[28.2],
+        description="Time when the interviewer finishes this question and the answer pause starts.",
+    )
+
+
+class QuestionSetDetail(QuestionSetSummary):
+    question_timings: list[QuestionTiming] = Field(
+        description=(
+            "Audio timing metadata for each interviewer question. "
+            "Question text is intentionally not returned in the current audio-first flow."
+        ),
+    )
