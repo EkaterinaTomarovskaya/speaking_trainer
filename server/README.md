@@ -24,7 +24,7 @@ Implemented locally:
 - `questions-service` with topic, question-set metadata, and interview audio endpoints.
 - `answers-service` with voice answer upload to MinIO and metadata persistence in `answers_db`.
 - `answers-service` outbox publisher for Kafka `answer.uploaded` and `answer.transcribed` events.
-- `transcription-service` with Kafka consumer for `answer.uploaded` and OpenAI speech-to-text integration.
+- `transcription-service` with Kafka consumer for `answer.uploaded`, OpenAI speech-to-text integration, and local `faster-whisper` fallback.
 - `ai-feedback-service` with Kafka consumer for `answer.transcribed`, EGE interview rubric feedback persistence in `ai_feedback_db`, and outbox publisher for `feedback.created`.
 - Separate local schema and seed SQL for question metadata.
 - Seed tooling for local MP3 upload into MinIO.
@@ -107,7 +107,9 @@ users/{user_id}/answers/{answer_id}/audio.webm
 
 After answer metadata is saved, `answers-service` writes an `answer.uploaded` event into `answers_db.outbox_events` in the same database transaction. A background publisher sends unpublished outbox events to Kafka topic `answer.uploaded` and marks them as published.
 
-`transcription-service` consumes `answer.uploaded`, downloads the answer audio from MinIO, sends it to the configured STT provider, and writes the text back through `answers-service`. When transcription is saved, `answers-service` publishes `answer.transcribed`. If `TRANSCRIPTION_OPENAI_API_KEY` is not configured, the answer is marked as `transcription_failed` instead of sending empty text to AI feedback.
+`transcription-service` consumes `answer.uploaded`, downloads the answer audio from MinIO, sends it to the configured STT provider, and writes the text back through `answers-service`. When transcription is saved, `answers-service` publishes `answer.transcribed`.
+
+STT is selected with `TRANSCRIPTION_PROVIDER`: `auto` (default), `openai`, or `local`. In `auto`, the service uses OpenAI when `TRANSCRIPTION_OPENAI_API_KEY` is configured and falls back to local `faster-whisper` when the key is missing or OpenAI returns a rate-limit response. Local STT uses `TRANSCRIPTION_LOCAL_MODEL` (default `base.en`), `TRANSCRIPTION_LOCAL_DEVICE` (default `cpu`), and `TRANSCRIPTION_LOCAL_COMPUTE_TYPE` (default `int8`). Whisper model downloads are cached in the `transcription_hf_cache` Docker volume; optional `HF_TOKEN` can be set for higher HuggingFace Hub limits. Very short, quiet, or punctuation-only recordings are treated as `No speech detected` instead of an infrastructure failure.
 
 ## Public Feedback API
 
@@ -159,7 +161,7 @@ The public feedback response is shaped for the frontend:
 
 If `AI_FEEDBACK_OPENAI_API_KEY` is set, the service calls OpenAI with a strict JSON schema. Without the key, local development still works through a deterministic rubric fallback. The service also writes a `feedback.created` event into `ai_feedback_db.outbox_events`; a background publisher sends it to Kafka topic `feedback.created`.
 
-If feedback is not ready yet, the gateway returns `404`.
+If feedback is not ready yet, the gateway returns `200` with `{"status":"pending"}` so the frontend can keep polling without treating it as a hard error.
 
 ## Public Question API
 

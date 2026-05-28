@@ -20,7 +20,7 @@ Backend workspace для проекта Speaking Trainer.
 - `questions-service` с темами, metadata question sets и interview-аудио.
 - `answers-service` с загрузкой голосового ответа в MinIO и metadata в `answers_db`.
 - `answers-service` outbox publisher для Kafka-событий `answer.uploaded` и `answer.transcribed`.
-- `transcription-service`, который читает `answer.uploaded`, скачивает аудио из MinIO и делает STT.
+- `transcription-service`, который читает `answer.uploaded`, скачивает аудио из MinIO и делает STT через OpenAI или локальный `faster-whisper`.
 - `ai-feedback-service`, который читает `answer.transcribed` из Kafka, создает feedback по критериям ЕГЭ в `ai_feedback_db` и публикует `feedback.created` через outbox.
 - MinIO buckets для материалов заданий и будущих ответов пользователей.
 - Kafka topics для фоновой обработки ответов.
@@ -103,7 +103,9 @@ users/{user_id}/answers/{answer_id}/audio.webm
 
 После сохранения metadata ответа `answers-service` в той же транзакции пишет событие `answer.uploaded` в `answers_db.outbox_events`. Фоновый publisher отправляет неопубликованные события в Kafka topic `answer.uploaded` и помечает их как опубликованные.
 
-`transcription-service` читает `answer.uploaded`, скачивает аудио ответа из MinIO, отправляет его в STT-провайдер и сохраняет текст обратно через `answers-service`. После сохранения транскрипции `answers-service` публикует `answer.transcribed`. Если `TRANSCRIPTION_OPENAI_API_KEY` не задан, ответ получает статус `transcription_failed`, а AI-фидбек не запускается по пустому тексту.
+`transcription-service` читает `answer.uploaded`, скачивает аудио ответа из MinIO, отправляет его в STT-провайдер и сохраняет текст обратно через `answers-service`. После сохранения транскрипции `answers-service` публикует `answer.transcribed`.
+
+STT выбирается через `TRANSCRIPTION_PROVIDER`: `auto` (по умолчанию), `openai` или `local`. В режиме `auto` сервис использует OpenAI, если задан `TRANSCRIPTION_OPENAI_API_KEY`, и переключается на локальный `faster-whisper`, если ключа нет или OpenAI вернул rate limit. Локальная транскрибация настраивается через `TRANSCRIPTION_LOCAL_MODEL` (по умолчанию `base.en`), `TRANSCRIPTION_LOCAL_DEVICE` (по умолчанию `cpu`) и `TRANSCRIPTION_LOCAL_COMPUTE_TYPE` (по умолчанию `int8`). Whisper-модели кэшируются в Docker volume `transcription_hf_cache`; опционально можно задать `HF_TOKEN`, чтобы поднять лимиты HuggingFace Hub. Слишком короткие, тихие или состоящие только из пунктуации записи обрабатываются как `No speech detected`, а не как инфраструктурная поломка.
 
 ## Public Feedback API
 
@@ -155,7 +157,7 @@ GET /api/feedback/answers/{answer_id}
 
 Если задан `AI_FEEDBACK_OPENAI_API_KEY`, сервис обращается к OpenAI и требует строгий JSON. Без ключа локальная разработка продолжает работать через детерминированный fallback по рубрике. Сервис также пишет событие `feedback.created` в `ai_feedback_db.outbox_events`, а фоновый publisher отправляет его в Kafka topic `feedback.created`.
 
-Если фидбек еще не готов, gateway вернет `404`.
+Если фидбек еще не готов, gateway вернет `200` с `{"status":"pending"}`, чтобы frontend мог продолжать polling без жесткой ошибки.
 
 ## Public Question API
 

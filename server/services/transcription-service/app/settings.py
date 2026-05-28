@@ -16,6 +16,12 @@ class Settings:
     openai_api_key: str | None
     openai_model: str
     openai_timeout_seconds: float
+    provider: str
+    local_model: str
+    local_device: str
+    local_compute_type: str
+    min_audio_seconds: float
+    silence_threshold: float
 
 
 def parse_bool(value: str) -> bool:
@@ -44,4 +50,10 @@ def get_settings() -> Settings:
         openai_timeout_seconds=float(
             os.getenv("TRANSCRIPTION_OPENAI_TIMEOUT_SECONDS", "60"),
         ),
+        provider=os.getenv("TRANSCRIPTION_PROVIDER", "local").lower(),
+        local_model=os.getenv("TRANSCRIPTION_LOCAL_MODEL", "base.en"),
+        local_device=os.getenv("TRANSCRIPTION_LOCAL_DEVICE", "cpu"),
+        local_compute_type=os.getenv("TRANSCRIPTION_LOCAL_COMPUTE_TYPE", "int8"),
+        min_audio_seconds=float(os.getenv("TRANSCRIPTION_MIN_AUDIO_SECONDS", "0.5")),
+        silence_threshold=float(os.getenv("TRANSCRIPTION_SILENCE_THRESHOLD", "0.0015")),
     )
