@@ -20,12 +20,6 @@ const RECORD_TIME = 40;
 
 function getRecordingEndSeconds(questionSet: QuestionSetDetail, index: number): number {
   const currentQuestion = questionSet.question_timings[index];
-  const nextQuestion = questionSet.question_timings[index + 1];
-
-  if (nextQuestion) {
-    return nextQuestion.starts_at_seconds;
-  }
-
   return currentQuestion.answer_starts_at_seconds + RECORD_TIME;
 }
 
@@ -181,7 +175,7 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
 
         const sets = await ApiService.getQuestionSets();
 
-        const selectedSet =
+const selectedSet =
           sets.find((set) => set.topic === topicTitle) ||
           sets.find((set) => set.topic.toLowerCase() === topicTitle.toLowerCase()) ||
           sets[0];
@@ -196,20 +190,13 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
           throw new Error('Данные интервью не найдены');
         }
 
-        if (!detail.question_timings?.length) {
-          throw new Error('Таймкоды вопросов не найдены');
-        }
-
         setQuestionSet(detail);
         setAudioUrl(ApiService.getAudioUrlFromPath(detail.audio_url));
-        setCurrentQuestionIndex(questionNumber - 1);
-        setDisplayWidth('0%');
-        setMode('question');
       } catch (err: any) {
         setError(err.message || 'Не удалось загрузить аудио');
-        setMode('error');
       }
     }
+
 
     loadAudio();
 

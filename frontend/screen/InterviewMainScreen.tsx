@@ -78,7 +78,7 @@ function renderScreen(screen: Screen, p: ScreenProps) {
           filteredTopics={p.filteredTopics}
           searchQuery={p.searchQuery}
           onSearchChange={p.onSearchChange}
-          onCardClick={(title) => p.navigateTo('mic-check', title)}
+onCardClick={(id) => p.navigateTo('mic-check', id)}
           colors={p.colors}
           isMobile={p.isMobile}
           columns={p.columns}

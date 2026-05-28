@@ -286,4 +286,16 @@ export const ApiService = {
   async getLiveHealth(): Promise<string> {
     return request<string>(API_ENDPOINTS.SYSTEM.LIVE);
   },
+
+  async getQuestionSetByTopicId(topicId: string): Promise<QuestionSetDetail | null> {
+  try {
+    const sets = await ApiService.getQuestionSets();
+    const found = sets.find((s) => s.topic_id === topicId);
+    if (!found) return null;
+    return await ApiService.getQuestionSetDetail(found.id);
+  } catch (error) {
+    console.error('Ошибка getQuestionSetByTopicId:', error);
+    return null;
+  }
+},
 };
