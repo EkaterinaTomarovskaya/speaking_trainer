@@ -17,9 +17,16 @@ CREATE TABLE IF NOT EXISTS answers (
     audio_content_type TEXT NOT NULL,
     audio_size_bytes BIGINT NOT NULL CHECK (audio_size_bytes >= 0),
     transcription TEXT NOT NULL DEFAULT '',
+    transcription_status TEXT NOT NULL DEFAULT 'pending',
+    transcription_error TEXT,
     status TEXT NOT NULL DEFAULT 'uploaded',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    transcribed_at TIMESTAMPTZ
 );
+
+ALTER TABLE answers ADD COLUMN IF NOT EXISTS transcription_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE answers ADD COLUMN IF NOT EXISTS transcription_error TEXT;
+ALTER TABLE answers ADD COLUMN IF NOT EXISTS transcribed_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS answers_user_id_created_at_idx
     ON answers(user_id, created_at DESC);

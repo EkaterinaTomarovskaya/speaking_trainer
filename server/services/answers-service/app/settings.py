@@ -6,6 +6,7 @@ from dataclasses import dataclass
 class Settings:
     database_url: str
     kafka_answer_uploaded_topic: str
+    kafka_answer_transcribed_topic: str
     kafka_bootstrap_servers: str
     minio_endpoint: str
     minio_access_key: str
@@ -26,6 +27,10 @@ def get_settings() -> Settings:
         kafka_answer_uploaded_topic=os.getenv(
             "KAFKA_ANSWER_UPLOADED_TOPIC",
             "answer.uploaded",
+        ),
+        kafka_answer_transcribed_topic=os.getenv(
+            "KAFKA_ANSWER_TRANSCRIBED_TOPIC",
+            "answer.transcribed",
         ),
         kafka_bootstrap_servers=os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092"),
         minio_endpoint=os.getenv("MINIO_ENDPOINT", "minio:9000"),

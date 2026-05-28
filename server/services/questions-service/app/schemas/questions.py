@@ -38,3 +38,10 @@ class QuestionSetDetail(QuestionSetSummary):
             "Question text is intentionally not returned in the current audio-first flow."
         ),
     )
+
+
+class QuestionDetail(BaseModel):
+    id: str = Field(examples=["audio_001_216725_q1"])
+    question_set_id: str = Field(examples=["audio_001_216725"])
+    question_number: int | None = Field(default=None, examples=[1])
+    text: str = Field(examples=["Is it easy for you to make friends?"])

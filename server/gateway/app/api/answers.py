@@ -25,8 +25,11 @@ class AnswerResponse(BaseModel):
     audio_content_type: str = Field(examples=["audio/webm"])
     audio_size_bytes: int = Field(examples=[123456])
     transcription: str = Field(default="", examples=["My answer transcription"])
+    transcription_status: str = Field(examples=["pending"])
+    transcription_error: str | None = Field(default=None, examples=[None])
     status: str = Field(examples=["uploaded"])
     created_at: str
+    transcribed_at: str | None = None
 
 
 async def resolve_user_id(
@@ -73,7 +76,10 @@ async def upload_answer(
     audio: UploadFile = File(..., description="Voice answer audio file."),
     question_set_id: str = Form(..., description="Question set this answer belongs to."),
     question_id: str | None = Form(default=None, description="Optional concrete question id."),
-    transcription: str = Form(default="", description="Optional frontend/STT transcription."),
+    transcription: str = Form(
+        default="",
+        description="Optional precomputed transcription. Normally empty; backend transcription fills it.",
+    ),
     authorization: str | None = Header(default=None),
     x_dev_user_id: str | None = Header(default=None),
 ):

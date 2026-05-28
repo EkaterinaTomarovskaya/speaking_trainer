@@ -2,7 +2,7 @@
 
 Backend workspace для проекта Speaking Trainer.
 
-Сервер постепенно строится как легкая микросервисная система на FastAPI, PostgreSQL, Kafka и MinIO. Текущий рабочий срез уже включает авторизацию, материалы заданий, загрузку ответов и AI-фидбек по критериям ЕГЭ: `gateway` отдает публичное HTTP API, `auth-service` владеет пользователями и JWT, `questions-service` читает метаданные из `questions_db`, `answers-service` хранит metadata голосовых ответов в `answers_db`, `ai-feedback-service` хранит feedback в `ai_feedback_db`, а аудиофайлы лежат в MinIO.
+Сервер постепенно строится как легкая микросервисная система на FastAPI, PostgreSQL, Kafka и MinIO. Текущий рабочий срез уже включает авторизацию, материалы заданий, загрузку ответов, серверную транскрибацию и AI-фидбек по критериям ЕГЭ: `gateway` отдает публичное HTTP API, `auth-service` владеет пользователями и JWT, `questions-service` читает метаданные из `questions_db`, `answers-service` хранит metadata голосовых ответов в `answers_db`, `transcription-service` превращает аудиоответ в текст, `ai-feedback-service` хранит feedback в `ai_feedback_db`, а аудиофайлы лежат в MinIO.
 
 ## Документация
 
@@ -19,8 +19,9 @@ Backend workspace для проекта Speaking Trainer.
 - `auth-service` с регистрацией, логином, JWT и получением текущего пользователя.
 - `questions-service` с темами, metadata question sets и interview-аудио.
 - `answers-service` с загрузкой голосового ответа в MinIO и metadata в `answers_db`.
-- `answers-service` outbox publisher для Kafka-событий `answer.uploaded`.
-- `ai-feedback-service`, который читает `answer.uploaded` из Kafka, создает feedback по критериям ЕГЭ в `ai_feedback_db` и публикует `feedback.created` через outbox.
+- `answers-service` outbox publisher для Kafka-событий `answer.uploaded` и `answer.transcribed`.
+- `transcription-service`, который читает `answer.uploaded`, скачивает аудио из MinIO и делает STT через OpenAI или локальный `faster-whisper`.
+- `ai-feedback-service`, который читает `answer.transcribed` из Kafka, создает feedback по критериям ЕГЭ в `ai_feedback_db` и публикует `feedback.created` через outbox.
 - MinIO buckets для материалов заданий и будущих ответов пользователей.
 - Kafka topics для фоновой обработки ответов.
 - `gateway` как единственная публичная HTTP-точка входа для frontend.
@@ -28,7 +29,7 @@ Backend workspace для проекта Speaking Trainer.
 
 Пока не реализовано:
 
-- Реальный STT-провайдер для серверной транскрибации.
+- Cleanup аудио после успешной транскрибации.
 - Полноценные миграции.
 - Полная интеграция frontend со всеми новыми gateway endpoints.
 
@@ -38,6 +39,7 @@ Backend workspace для проекта Speaking Trainer.
 - `auth-service` - владеет регистрацией, логином, JWT и профилем пользователя.
 - `questions-service` - владеет метаданными заданий и доступом к аудио заданий.
 - `answers-service` - владеет metadata ответов и MinIO object keys аудиоответов.
+- `transcription-service` - владеет серверной транскрибацией аудиоответов.
 - `ai-feedback-service` - владеет результатами фидбека и будущими оценками ответов.
 - `postgres` - локальный Postgres-контейнер с отдельными логическими БД.
 - `minio` - S3-compatible object storage для файлов заданий и ответов.
@@ -101,6 +103,10 @@ users/{user_id}/answers/{answer_id}/audio.webm
 
 После сохранения metadata ответа `answers-service` в той же транзакции пишет событие `answer.uploaded` в `answers_db.outbox_events`. Фоновый publisher отправляет неопубликованные события в Kafka topic `answer.uploaded` и помечает их как опубликованные.
 
+`transcription-service` читает `answer.uploaded`, скачивает аудио ответа из MinIO, отправляет его в STT-провайдер и сохраняет текст обратно через `answers-service`. После сохранения транскрипции `answers-service` публикует `answer.transcribed`.
+
+STT выбирается через `TRANSCRIPTION_PROVIDER`: `auto` (по умолчанию), `openai` или `local`. В режиме `auto` сервис использует OpenAI, если задан `TRANSCRIPTION_OPENAI_API_KEY`, и переключается на локальный `faster-whisper`, если ключа нет или OpenAI вернул rate limit. Локальная транскрибация настраивается через `TRANSCRIPTION_LOCAL_MODEL` (по умолчанию `base.en`), `TRANSCRIPTION_LOCAL_DEVICE` (по умолчанию `cpu`) и `TRANSCRIPTION_LOCAL_COMPUTE_TYPE` (по умолчанию `int8`). Whisper-модели кэшируются в Docker volume `transcription_hf_cache`; опционально можно задать `HF_TOKEN`, чтобы поднять лимиты HuggingFace Hub. Слишком короткие, тихие или состоящие только из пунктуации записи обрабатываются как `No speech detected`, а не как инфраструктурная поломка.
+
 ## Public Feedback API
 
 Frontend должен читать фидбек только через gateway:
@@ -109,7 +115,7 @@ Frontend должен читать фидбек только через gateway:
 GET /api/feedback/answers/{answer_id}
 ```
 
-Сейчас `ai-feedback-service` создает feedback по критериям ЕГЭ после получения `answer.uploaded` из Kafka. Он берет metadata ответа из `answers-service`, текст вопроса из `questions-service`, оценивает транскрипцию и сохраняет результат в `ai_feedback_db.feedback`.
+Сейчас `ai-feedback-service` создает feedback по критериям ЕГЭ после получения `answer.transcribed` из Kafka. Он берет metadata ответа из `answers-service`, текст вопроса из `questions-service`, оценивает транскрипцию и сохраняет результат в `ai_feedback_db.feedback`.
 
 Ответ для frontend:
 
@@ -151,7 +157,7 @@ GET /api/feedback/answers/{answer_id}
 
 Если задан `AI_FEEDBACK_OPENAI_API_KEY`, сервис обращается к OpenAI и требует строгий JSON. Без ключа локальная разработка продолжает работать через детерминированный fallback по рубрике. Сервис также пишет событие `feedback.created` в `ai_feedback_db.outbox_events`, а фоновый publisher отправляет его в Kafka topic `feedback.created`.
 
-Если фидбек еще не готов, gateway вернет `404`.
+Если фидбек еще не готов, gateway вернет `200` с `{"status":"pending"}`, чтобы frontend мог продолжать polling без жесткой ошибки.
 
 ## Public Question API
 
@@ -169,7 +175,7 @@ GET /api/questions/{question_set_id}/audio
 
 Текстовые вопросы и полный transcript хранятся в БД, но в текущем interview-audio flow намеренно не возвращаются на frontend.
 Аудио заданий стримится через gateway: gateway не загружает весь MP3 в память перед ответом.
-`GET /api/status` проверяет readiness внутренних `auth-service`, `questions-service`, `answers-service` и `ai-feedback-service`.
+`GET /api/status` проверяет readiness внутренних `auth-service`, `questions-service`, `answers-service`, `transcription-service` и `ai-feedback-service`.
 
 ## Локальный контент
 

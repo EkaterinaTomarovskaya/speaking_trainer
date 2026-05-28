@@ -17,6 +17,7 @@ services:
       QUESTIONS_SERVICE_URL: "http://questions-service:8000"
       ANSWERS_SERVICE_URL: "http://answers-service:8000"
       AI_FEEDBACK_SERVICE_URL: "http://ai-feedback-service:8000"
+      TRANSCRIPTION_SERVICE_URL: "http://transcription-service:8000"
     depends_on:
       answers-service:
         condition: service_healthy
@@ -25,6 +26,8 @@ services:
       auth-service:
         condition: service_healthy
       questions-service:
+        condition: service_healthy
+      transcription-service:
         condition: service_healthy
     healthcheck:
       test:
@@ -78,6 +81,7 @@ services:
       ANSWERS_OUTBOX_POLL_INTERVAL_SECONDS: ${ANSWERS_OUTBOX_POLL_INTERVAL_SECONDS:-2}
       ANSWERS_OUTBOX_PUBLISHER_ENABLED: ${ANSWERS_OUTBOX_PUBLISHER_ENABLED:-true}
       KAFKA_ANSWER_UPLOADED_TOPIC: ${KAFKA_ANSWER_UPLOADED_TOPIC:-answer.uploaded}
+      KAFKA_ANSWER_TRANSCRIBED_TOPIC: ${KAFKA_ANSWER_TRANSCRIBED_TOPIC:-answer.transcribed}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
@@ -86,6 +90,55 @@ services:
     depends_on:
       answers-db-init:
         condition: service_completed_successfully
+      kafka-topics-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3).read()\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  transcription-service:
+    build:
+      context: ..
+      dockerfile: services/transcription-service/Dockerfile
+    container_name: speaking_transcription-service
+    hostname: transcription-service
+    networks:
+      - speaking-network
+    environment:
+      ANSWERS_SERVICE_URL: "http://answers-service:8000"
+      KAFKA_ANSWER_UPLOADED_TOPIC: ${KAFKA_ANSWER_UPLOADED_TOPIC:-answer.uploaded}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ANSWERS_BUCKET: ${MINIO_ANSWERS_BUCKET:-speaking-user-answers}
+      TRANSCRIPTION_CONSUMER_ENABLED: ${TRANSCRIPTION_CONSUMER_ENABLED:-true}
+      TRANSCRIPTION_KAFKA_CONSUMER_GROUP: ${TRANSCRIPTION_KAFKA_CONSUMER_GROUP:-transcription-service}
+      TRANSCRIPTION_PROVIDER: ${TRANSCRIPTION_PROVIDER:-auto}
+      TRANSCRIPTION_OPENAI_API_KEY: ${TRANSCRIPTION_OPENAI_API_KEY:-}
+      TRANSCRIPTION_OPENAI_MODEL: ${TRANSCRIPTION_OPENAI_MODEL:-gpt-4o-mini-transcribe}
+      TRANSCRIPTION_OPENAI_TIMEOUT_SECONDS: ${TRANSCRIPTION_OPENAI_TIMEOUT_SECONDS:-60}
+      TRANSCRIPTION_LOCAL_MODEL: ${TRANSCRIPTION_LOCAL_MODEL:-base.en}
+      TRANSCRIPTION_LOCAL_DEVICE: ${TRANSCRIPTION_LOCAL_DEVICE:-cpu}
+      TRANSCRIPTION_LOCAL_COMPUTE_TYPE: ${TRANSCRIPTION_LOCAL_COMPUTE_TYPE:-int8}
+      TRANSCRIPTION_MIN_AUDIO_SECONDS: ${TRANSCRIPTION_MIN_AUDIO_SECONDS:-0.5}
+      TRANSCRIPTION_SILENCE_THRESHOLD: ${TRANSCRIPTION_SILENCE_THRESHOLD:-0.0015}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - transcription_hf_cache:/root/.cache/huggingface
+    depends_on:
+      answers-service:
+        condition: service_healthy
       kafka-topics-init:
         condition: service_completed_successfully
       minio-init:
@@ -121,7 +174,7 @@ services:
       AI_FEEDBACK_OPENAI_TIMEOUT_SECONDS: ${AI_FEEDBACK_OPENAI_TIMEOUT_SECONDS:-30}
       ANSWERS_SERVICE_URL: "http://answers-service:8000"
       QUESTIONS_SERVICE_URL: "http://questions-service:8000"
-      KAFKA_ANSWER_UPLOADED_TOPIC: ${KAFKA_ANSWER_UPLOADED_TOPIC:-answer.uploaded}
+      KAFKA_ANSWER_TRANSCRIBED_TOPIC: ${KAFKA_ANSWER_TRANSCRIBED_TOPIC:-answer.transcribed}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_FEEDBACK_CREATED_TOPIC: ${KAFKA_FEEDBACK_CREATED_TOPIC:-feedback.created}
     depends_on:
@@ -132,6 +185,8 @@ services:
       kafka-topics-init:
         condition: service_completed_successfully
       questions-service:
+        condition: service_healthy
+      transcription-service:
         condition: service_healthy
     healthcheck:
       test:

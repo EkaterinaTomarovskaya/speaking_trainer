@@ -8,7 +8,12 @@ from app.infrastructure.questions_repository import (
     list_question_sets,
     list_topics,
 )
-from app.schemas.questions import QuestionSetDetail, QuestionSetSummary, QuestionTopic
+from app.schemas.questions import (
+    QuestionDetail,
+    QuestionSetDetail,
+    QuestionSetSummary,
+    QuestionTopic,
+)
 from app.infrastructure.storage import get_audio_object
 
 questions_router = APIRouter(tags=["questions"])

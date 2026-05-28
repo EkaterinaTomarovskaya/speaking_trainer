@@ -15,5 +15,16 @@ class AnswerResponse(BaseModel):
     audio_content_type: str = Field(examples=["audio/webm"])
     audio_size_bytes: int = Field(examples=[123456])
     transcription: str = Field(default="", examples=["My answer transcription"])
+    transcription_status: str = Field(examples=["pending"])
+    transcription_error: str | None = Field(default=None, examples=[None])
     status: str = Field(examples=["uploaded"])
     created_at: datetime
+    transcribed_at: datetime | None = None
+
+
+class TranscriptionUpdateRequest(BaseModel):
+    transcription: str = Field(min_length=1, examples=["Actually, it depends on the situation..."])
+
+
+class TranscriptionErrorRequest(BaseModel):
+    error: str = Field(min_length=1, examples=["OpenAI transcription request failed"])

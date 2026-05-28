@@ -19,3 +19,5 @@ volumes:
     driver: local
   minio_data:
     driver: local
+  transcription_hf_cache:
+    driver: local
