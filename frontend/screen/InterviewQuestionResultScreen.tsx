@@ -201,52 +201,57 @@ export const InterviewQuestionResultScreen: React.FC<InterviewQuestionResultScre
             {error     && <p className={styles.errorText}>{error}</p>}
           </section>
 
-          {/* Карточка баллов */}
-          <section className={styles.scoreCard}>
-            <div className={styles.scoreCircle}>
-              <span>
-                {totalScore === null ? `-/${maxScore}` : `${totalScore}/${maxScore}`}
-              </span>
-            </div>
+{/* Карточка баллов */}
+<section className={styles.scoreCard}>
+  <div className={styles.scoreTop}>
+    <div className={styles.circleWrap}>
+      <svg width="90" height="90" viewBox="0 0 90 90" style={{ transform: 'rotate(-90deg)' }}>
+        <circle cx="45" cy="45" r="38" fill="none" stroke="var(--color-border-secondary)" strokeWidth="7" />
+        <circle
+          cx="45" cy="45" r="38" fill="none"
+          stroke={totalScore !== null && totalScore / maxScore >= 0.8 ? '#639922' : '#C2C728'}
+          strokeWidth="7"
+          strokeDasharray={`${2 * Math.PI * 38}`}
+          strokeDashoffset={totalScore !== null ? `${2 * Math.PI * 38 * (1 - totalScore / maxScore)}` : `${2 * Math.PI * 38}`}
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className={styles.circleCenter}>
+        {totalScore === null ? `-/${maxScore}` : `${totalScore}/${maxScore}`}
+      </div>
+    </div>
+    <div className={styles.scoreMeta}>
+      <strong className={styles.scoreTitle}>Результат вопроса {questionNumber}</strong>
+      <span className={styles.scoreSub}>детализация по критериям</span>
+    </div>
+  </div>
 
-            <div className={styles.scoreLabel}>
-              <strong>Результат вопроса {questionNumber}</strong>
-              <span>детализация по критериям</span>
-            </div>
+  <div className={styles.criteriaGrid}>
+    {criteria.map(criterion => (
+      <div className={styles.criteriaBox} key={criterion.title}>
+        <div className={styles.criteriaHeader}>
+          <strong>{criterion.title}</strong>
+          <span className={criterion.score === null || criterion.score < criterion.maxScore ? styles.warn : styles.good}>
+            {criterion.score === null ? `-/${criterion.maxScore}` : `${criterion.score}/${criterion.maxScore}`}
+          </span>
+        </div>
+        <p>{criterion.comment}</p>
+      </div>
+    ))}
+  </div>
 
-            <div className={styles.criteriaGrid}>
-              {criteria.map(criterion => (
-                <div className={styles.criteriaBox} key={criterion.title}>
-                  <div className={styles.criteriaHeader}>
-                    <strong>{criterion.title}</strong>
-                    <span className={
-                      criterion.score === null || criterion.score < criterion.maxScore
-                        ? styles.warn : styles.good
-                    }>
-                      {criterion.score === null
-                        ? `-/${criterion.maxScore}`
-                        : `${criterion.score}/${criterion.maxScore}`}
-                    </span>
-                  </div>
-                  <p>{criterion.comment}</p>
-                </div>
-              ))}
-            </div>
+  {feedback?.recommendations?.length ? (
+    <div className={styles.recommendations}>
+      <strong>Что улучшить:</strong>
+      <ul>{feedback.recommendations.map(item => <li key={item}>{item}</li>)}</ul>
+    </div>
+  ) : null}
 
-            {feedback?.recommendations?.length ? (
-              <div className={styles.recommendations}>
-                <strong>Что улучшить:</strong>
-                <ul>
-                  {feedback.recommendations.map(item => <li key={item}>{item}</li>)}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className={styles.buttons}>
-              <button type="button" className={styles.backBtn} onClick={onBack}>Назад</button>
-              <button type="button" className={styles.nextBtn} onClick={onNext}>Далее</button>
-            </div>
-          </section>
+  <div className={styles.buttons}>
+    <button type="button" className={styles.backBtn} onClick={onBack}>Назад</button>
+    <button type="button" className={styles.nextBtn} onClick={onNext}>Далее</button>
+  </div>
+</section>
 
         </div>
       </div>

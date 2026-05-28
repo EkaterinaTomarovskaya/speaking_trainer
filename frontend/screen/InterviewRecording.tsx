@@ -336,9 +336,8 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
             <audio
               ref={audioRef}
               src={audioUrl}
-              controls
               preload="auto"
-              style={{ width: '100%', marginTop: 16 }}
+              style={{ display: 'none' }}
             />
           )}
 

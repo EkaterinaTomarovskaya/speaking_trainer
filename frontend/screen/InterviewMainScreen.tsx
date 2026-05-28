@@ -262,7 +262,7 @@ export default function InterviewMainScreen() {
         if (data && data.length > 0) {
           const mapped = data.map((t) => ({
             title: t.title,
-            img: '/asserts/default_topic.png',
+  img: `/asserts/${t.title}.jpg`,
             desc: 'EGE Speaking Practice Topic',
           }));
 

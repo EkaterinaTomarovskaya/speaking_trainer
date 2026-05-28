@@ -13,6 +13,10 @@ interface InterviewPrepareProps {
 }
 
 const TOTAL_TIME = 40;
+const AUDIO_STOP_SECONDS = 22;
+
+const TASK_TEXT =
+  'Task 3. Interviewer';
 
 function formatTime(seconds: number): string {
   return `00:${String(Math.max(0, seconds)).padStart(2, '0')}`;
@@ -72,6 +76,24 @@ export const InterviewPrepare: React.FC<InterviewPrepareProps> = ({
   }, [audioUrl]);
 
   useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handleTimeUpdate = () => {
+      if (audio.currentTime >= AUDIO_STOP_SECONDS) {
+        audio.pause();
+        audio.currentTime = AUDIO_STOP_SECONDS;
+      }
+    };
+
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+
+    return () => {
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+    };
+  }, [audioUrl]);
+
+  useEffect(() => {
     if (timeLeft <= 0) {
       audioRef.current?.pause();
       onFinish();
@@ -99,24 +121,17 @@ export const InterviewPrepare: React.FC<InterviewPrepareProps> = ({
               3
             </div>
 
-            <p className={styles.taskText}>Task 3. Interviewer</p>
+            <p className={styles.taskText}>{TASK_TEXT}</p>
           </div>
 
-          {questionSet?.intro && (
-            <p className={styles.taskText}>
-              {questionSet.intro}
-            </p>
-          )}
-
-          {audioUrl && (
-            <audio
-              ref={audioRef}
-              src={audioUrl}
-              controls
-              preload="auto"
-              style={{ width: '100%', marginTop: 16 }}
-            />
-          )}
+          {audioUrl ? (
+          <audio
+            ref={audioRef}
+            src={audioUrl}
+            preload="auto"
+            style={{ display: 'none' }}
+          />
+        ) : null}
 
           {error && (
             <p className={styles.taskText} style={{ color: '#dc2626' }}>

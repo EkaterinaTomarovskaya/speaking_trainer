@@ -131,7 +131,7 @@ export const MicCheckScreen: React.FC<MicCheckScreenProps> = ({
             id: topic.id,
             title: topic.title,
             desc: 'EGE Speaking Practice Topic',
-            img: `/asserts/topics/${topic.id}.png`,
+img: `/asserts/${topic.title}.jpg`,
           }));
 
           setTopics(mappedTopics);

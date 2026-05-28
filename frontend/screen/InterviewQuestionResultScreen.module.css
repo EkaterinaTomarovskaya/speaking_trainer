@@ -1,226 +1,73 @@
-.wrapper {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-}
+.wrapper { display: flex; flex-direction: column; width: 100%; flex: 1; }
 
-.content {
-  width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  font-family: 'Roboto', system-ui, sans-serif;
-}
+.content { width: 100%; max-width: 1000px; margin: 0 auto; font-family: 'Roboto', system-ui, sans-serif; }
 
-.answerCard,
-.scoreCard {
+.answerCard, .scoreCard {
   background: #ffffff;
-  border-radius: 8px;
-  box-shadow: 0 2px 5px rgba(32, 58, 89, 0.2);
-  border: 1px solid rgba(15, 23, 42, 0.04);
+  border-radius: 12px;
+  border: 0.5px solid rgba(0,0,0,0.1);
 }
 
-.answerCard {
-  padding: 24px 34px;
-  margin-bottom: 34px;
-}
+.answerCard { padding: 20px 24px; margin-bottom: 16px; }
 
-.question {
-  margin: 0 0 22px;
-  color: #111827;
-  font-size: 16px;
-  line-height: 1.45;
-}
+.question { display: flex; align-items: flex-start; margin: 0 0 14px; font-size: 15px; font-weight: 500; color: #111827; }
 
 .badge {
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-  margin-right: 8px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
+  display: inline-flex; width: 20px; height: 20px; margin-right: 8px; flex-shrink: 0;
+  align-items: center; justify-content: center; border-radius: 50%;
+  color: #fff; font-size: 11px; font-weight: 700;
 }
 
-.answer {
-  margin: 0;
-  padding-left: 26px;
-  color: #111827;
-  font-size: 16px;
-  line-height: 1.45;
+.answer { margin: 0; padding-left: 28px; font-size: 14px; color: #111827; line-height: 1.6; }
+.answer span { color: #2d7edb; }
+
+.scoreCard { padding: 24px; }
+
+.scoreTop { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
+
+.circleWrap { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+
+.circleCenter {
+  position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; font-size: 22px; font-weight: 500; color: #111827;
 }
 
-.answer span {
-  color: #3b82f6;
-}
+.scoreMeta { display: flex; flex-direction: column; gap: 4px; }
+.scoreTitle { font-size: 15px; font-weight: 500; color: #3b6d11; }
+.scoreSub { font-size: 12px; color: #64748b; }
 
-.scoreCard {
-  position: relative;
-  min-height: 365px;
-  padding: 34px 42px 30px;
-}
+.criteriaGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-.scoreCircle {
-  position: absolute;
-  top: 40px;
-  left: 70px;
-  width: 88px;
-  height: 88px;
-  border: 9px solid #7ed321;
-  border-right-color: transparent;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #3f7f13;
-  font-size: 32px;
-  font-weight: 700;
-}
+.criteriaBox { border: 0.5px solid rgba(0,0,0,0.15); border-radius: 8px; padding: 12px 14px; }
 
-.scoreLabel {
-  position: absolute;
-  top: 70px;
-  left: 178px;
-  display: flex;
-  flex-direction: column;
-  color: #4f8f18;
-  font-size: 13px;
-  line-height: 1.25;
-}
+.criteriaHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.criteriaHeader strong { font-size: 13px; color: #1f3b57; line-height: 1.3; }
 
-.criteriaGrid {
-  margin-left: 270px;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 24px;
-}
+.good { color: #3b6d11; font-weight: 500; white-space: nowrap; }
+.warn { color: #C2C728; font-weight: 500; white-space: nowrap; }
 
-.criteriaBox {
-  border: 1.5px solid #8ca0b4;
-  border-radius: 6px;
-  padding: 12px 14px;
-  min-height: 76px;
-  color: #2d4b6a;
-  font-size: 13px;
-  line-height: 1.35;
-}
+.criteriaBox p { margin: 0; font-size: 12px; color: #475569; line-height: 1.5; }
 
-.criteriaBox:nth-child(2) {
-  position: absolute;
-  left: 58px;
-  top: 168px;
-  width: 300px;
+.recommendations {
+  margin-top: 16px; padding: 12px 14px;
+  background: #f8fafc; border-radius: 8px;
 }
+.recommendations strong { font-size: 13px; color: #111827; display: block; margin-bottom: 8px; }
+.recommendations ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.recommendations li { font-size: 13px; color: #475569; line-height: 1.5; }
 
-.criteriaBox:nth-child(3) {
-  margin-top: 0;
-}
-
-.criteriaHeader {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.criteriaHeader strong {
-  font-size: 14px;
-  color: #1f3b57;
-}
-
-.good {
-  color: #1bc142;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.warn {
-  color: #e1c300;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.criteriaBox p {
-  margin: 0;
-}
-
-.expandBtn {
-  width: calc(100% + 28px);
-  margin: 14px -14px -12px;
-  padding: 8px 0;
-  border: none;
-  border-top: 1px solid #c7d2df;
-  background: transparent;
-  color: #64748b;
-  cursor: pointer;
-}
-
-.buttons {
-  position: absolute;
-  left: 58px;
-  right: 42px;
-  bottom: 30px;
-  display: flex;
-  justify-content: space-between;
-}
-
-.backBtn,
-.nextBtn {
-  min-width: 110px;
-  height: 34px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
+.buttons { display: flex; justify-content: space-between; margin-top: 20px; }
 
 .backBtn {
-  background: #ffffff;
-  color: #2d7edb;
-  border: 1.5px solid #2d7edb;
+  padding: 8px 24px; border-radius: 8px; border: 1px solid #2d7edb;
+  background: transparent; color: #2d7edb; font-size: 14px; font-weight: 500; cursor: pointer;
 }
-
 .nextBtn {
-  background: #2d7edb;
-  color: #ffffff;
-  border: none;
+  padding: 8px 24px; border-radius: 8px; border: none;
+  background: #2d7edb; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer;
 }
 
-@media (max-width: 900px) {
-  .scoreCard {
-    padding: 28px 24px;
-  }
+.errorText { color: #dc2626; font-size: 14px; margin-top: 8px; }
+.summary { font-size: 14px; color: #64748b; margin-top: 8px; }
 
-  .scoreCircle,
-  .scoreLabel,
-  .criteriaBox:nth-child(2),
-  .buttons {
-    position: static;
-  }
-
-  .scoreCircle {
-    margin: 0 auto 12px;
-  }
-
-  .scoreLabel {
-    align-items: center;
-    text-align: center;
-    margin-bottom: 24px;
-  }
-
-  .criteriaGrid {
-    margin-left: 0;
-  }
-
-  .criteriaBox:nth-child(2) {
-    width: auto;
-  }
-
-  .buttons {
-    margin-top: 24px;
-  }
-}
+.navTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
