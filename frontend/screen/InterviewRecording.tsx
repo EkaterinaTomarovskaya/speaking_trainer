@@ -175,7 +175,7 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
 
         const sets = await ApiService.getQuestionSets();
 
-const selectedSet =
+        const selectedSet =
           sets.find((set) => set.topic === topicTitle) ||
           sets.find((set) => set.topic.toLowerCase() === topicTitle.toLowerCase()) ||
           sets[0];
@@ -190,13 +190,20 @@ const selectedSet =
           throw new Error('Данные интервью не найдены');
         }
 
+        if (!detail.question_timings?.length) {
+          throw new Error('Таймкоды вопросов не найдены');
+        }
+
         setQuestionSet(detail);
         setAudioUrl(ApiService.getAudioUrlFromPath(detail.audio_url));
+        setCurrentQuestionIndex(questionNumber - 1);
+        setDisplayWidth('0%');
+        setMode('question');
       } catch (err: any) {
         setError(err.message || 'Не удалось загрузить аудио');
+        setMode('error');
       }
     }
-
 
     loadAudio();
 
