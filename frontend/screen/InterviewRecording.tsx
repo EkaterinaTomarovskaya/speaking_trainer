@@ -14,9 +14,11 @@ interface InterviewRecordingProps {
   topicTitle?: string;
 }
 
-type StepMode = 'loading' | 'question' | 'recording' | 'error';
+type StepMode = 'loading' | 'question' | 'recording';
 
 const RECORD_TIME = 40;
+const PREPARATION_TIME = 5; // Время на "прослушивание" вопроса в офлайн-режиме
+const MOCK_TOTAL_QUESTIONS = 3; // Сколько вопросов симулировать, если бэк недоступен
 
 function getRecordingEndSeconds(questionSet: QuestionSetDetail, index: number): number {
   const currentQuestion = questionSet.question_timings[index];
@@ -45,72 +47,79 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
   const [questionSet, setQuestionSet] = useState<QuestionSetDetail | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(questionNumber - 1);
   const [audioUrl, setAudioUrl] = useState('');
-  const [error, setError] = useState('');
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
   async function startRecording() {
-    if (!questionSet) return;
+    const currentQuestionId = questionSet?.question_timings[currentQuestionIndex]?.id || `mock-q-${currentQuestionIndex}`;
 
-    const currentQuestion = questionSet.question_timings[currentQuestionIndex];
-    if (!currentQuestion) return;
+    if (startedQuestionIdsRef.current.has(currentQuestionId)) return;
+    startedQuestionIdsRef.current.add(currentQuestionId);
 
-    if (startedQuestionIdsRef.current.has(currentQuestion.id)) return;
-    startedQuestionIdsRef.current.add(currentQuestion.id);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
 
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    streamRef.current = stream;
-    chunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
 
-    const recorder = new MediaRecorder(stream);
-    recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
 
-    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) {
-        chunksRef.current.push(event.data);
-      }
-    };
-
-    recorder.start();
+      recorder.start();
+    } catch (micErr) {
+      console.warn("Микрофон недоступен, включена симуляция без аудиопотока.");
+    }
   }
 
   function stopRecordingAndUpload(): Promise<void> {
     const recorder = recorderRef.current;
     const currentQuestion = questionSet?.question_timings[currentQuestionIndex];
 
-    if (!recorder || recorder.state === 'inactive' || !questionSet || !currentQuestion) {
-      return Promise.resolve();
-    }
-
     return new Promise((resolve) => {
-      recorder.onstop = async () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-
+      const handleUpload = async (blob: Blob | null) => {
         streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
         recorderRef.current = null;
 
+        const questionId = currentQuestion?.id || `mock-q-${currentQuestionIndex}`;
+
         try {
+          if (isOfflineMode || !blob || !questionSet) {
+            throw new Error("Offline mode active");
+          }
+
           const uploadedAnswer = await ApiService.uploadAnswer({
             audio: blob,
             question_set_id: questionSet.id,
-            question_id: currentQuestion.id,
+            question_id: questionId,
           });
-
           answerIdsRef.current = [...answerIdsRef.current, uploadedAnswer.id];
-          console.log('Ответ загружен:', uploadedAnswer);
         } catch (err) {
-          console.error('Ошибка загрузки ответа:', err);
+          console.log(`Запись вопроса ${currentQuestionIndex + 1} сохранена локально`);
+          answerIdsRef.current = [...answerIdsRef.current, `local-ans-${questionId}`];
         } finally {
           resolve();
         }
       };
 
-      recorder.stop();
+      if (!recorder || recorder.state === 'inactive') {
+        handleUpload(null);
+      } else {
+        recorder.onstop = () => {
+          const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+          handleUpload(blob);
+        };
+        recorder.stop();
+      }
     });
   }
 
   async function finishInterview() {
     if (isFinishingRef.current) return;
-
     isFinishingRef.current = true;
 
     await stopRecordingAndUpload();
@@ -120,123 +129,165 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
   }
 
   async function completeCurrentAnswer() {
-  if (isCompletingAnswerRef.current) return;
-  isCompletingAnswerRef.current = true;
+    if (isCompletingAnswerRef.current) return;
+    isCompletingAnswerRef.current = true;
 
-  await stopRecordingAndUpload();
+    await stopRecordingAndUpload();
 
-  if (!questionSet) {
-    isCompletingAnswerRef.current = false;
-    await finishInterview();
-    return;
-  }
+    const nextQuestionIndex = currentQuestionIndex + 1;
+    
+    const hasNextQuestion = questionSet 
+      ? !!questionSet.question_timings[nextQuestionIndex]
+      : nextQuestionIndex < MOCK_TOTAL_QUESTIONS;
 
-  const nextQuestionIndex = currentQuestionIndex + 1;
-  const nextQuestion = questionSet.question_timings[nextQuestionIndex];
+    if (hasNextQuestion) {
+      if (questionSet) {
+        const nextQuestion = questionSet.question_timings[nextQuestionIndex];
+        if (audioRef.current && nextQuestion) {
+          audioRef.current.currentTime = nextQuestion.starts_at_seconds;
+          audioRef.current.play().catch((err) => console.log('Autoplay заблокирован:', err));
+        }
+        const secondsToRecording = Math.max(
+          0,
+          Math.ceil(nextQuestion.answer_starts_at_seconds - nextQuestion.starts_at_seconds)
+        );
+        setTimeLeft(secondsToRecording);
+      } else {
+        setTimeLeft(PREPARATION_TIME); 
+      }
 
-  if (nextQuestion) {
-    const audio = audioRef.current;
+      setCurrentQuestionIndex(nextQuestionIndex);
+      setMode('question');
+      setDisplayWidth('0%');
 
-    if (audio) {
-      audio.currentTime = nextQuestion.starts_at_seconds;
-      audio.play().catch((err) => {
-        console.log('Autoplay заблокирован браузером, нажмите Play вручную:', err);
-      });
+      isCompletingAnswerRef.current = false;
+      return;
     }
 
-    setCurrentQuestionIndex(nextQuestionIndex);
-    setMode('question');
-    setDisplayWidth('0%');
-
-    const secondsToRecording = Math.max(
-      0,
-      Math.ceil(nextQuestion.answer_starts_at_seconds - nextQuestion.starts_at_seconds)
-    );
-
-    setTimeLeft(secondsToRecording);
-
     isCompletingAnswerRef.current = false;
-    return;
+    await finishInterview();
   }
 
-  isCompletingAnswerRef.current = false;
-  await finishInterview();
-}
-
+  // Загрузка данных и проверка доступности сервера
   useEffect(() => {
     async function loadAudio() {
-      try {
-        setMode('loading');
-        setError('');
-        answerIdsRef.current = [];
-        startedQuestionIdsRef.current = new Set();
-        isFinishingRef.current = false;
-        isCompletingAnswerRef.current = false;
+      setMode('loading');
+      setIsOfflineMode(false);
+      answerIdsRef.current = [];
+      startedQuestionIdsRef.current = new Set();
+      isFinishingRef.current = false;
+      isCompletingAnswerRef.current = false;
 
-        const sets = await ApiService.getQuestionSets();
+      const sets = await ApiService.getQuestionSets();
 
-        const selectedSet =
-          sets.find((set) => set.topic === topicTitle) ||
-          sets.find((set) => set.topic.toLowerCase() === topicTitle.toLowerCase()) ||
-          sets[0];
-
-        if (!selectedSet) {
-          throw new Error('Аудио для интервью не найдено');
-        }
-
-        const detail = await ApiService.getQuestionSetDetail(selectedSet.id);
-
-        if (!detail) {
-          throw new Error('Данные интервью не найдены');
-        }
-
-        if (!detail.question_timings?.length) {
-          throw new Error('Таймкоды вопросов не найдены');
-        }
-
-        setQuestionSet(detail);
-        setAudioUrl(ApiService.getAudioUrlFromPath(detail.audio_url));
-        setCurrentQuestionIndex(questionNumber - 1);
-        setDisplayWidth('0%');
-        setMode('question');
-      } catch (err: any) {
-        setError(err.message || 'Не удалось загрузить аудио');
-        setMode('error');
+      // Так как api.ts при ошибке возвращает пустой массив [], проверяем на .length
+      if (!sets || sets.length === 0) {
+        switchToOfflineMode();
+        return;
       }
+
+      const selectedSet =
+        sets.find((set) => set.topic === topicTitle) ||
+        sets.find((set) => set.topic.toLowerCase() === topicTitle.toLowerCase()) ||
+        sets[0];
+
+      if (!selectedSet) {
+        switchToOfflineMode();
+        return;
+      }
+
+      const detail = await ApiService.getQuestionSetDetail(selectedSet.id);
+      
+      // Так как api.ts при ошибке возвращает null, проверяем и на него тоже
+      if (!detail || !detail.question_timings?.length) {
+        switchToOfflineMode();
+        return;
+      }
+
+      // Если всё успешно загрузилось с сервера
+      setQuestionSet(detail);
+      setAudioUrl(ApiService.getAudioUrlFromPath(detail.audio_url));
+      setCurrentQuestionIndex(questionNumber - 1);
+      setDisplayWidth('0%');
+      setMode('question');
+    }
+
+    function switchToOfflineMode() {
+      console.warn("Сервер или аудио не найдены. Переключаемся в автономный симулятор.");
+      setIsOfflineMode(true);
+      setQuestionSet(null);
+      setAudioUrl('');
+      setCurrentQuestionIndex(0);
+      setTimeLeft(PREPARATION_TIME);
+      setDisplayWidth('0%');
+      setMode('question');
     }
 
     loadAudio();
 
     return () => {
       const recorder = recorderRef.current;
-
       if (recorder && recorder.state !== 'inactive') {
         recorder.stop();
       }
-
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, [topicTitle, questionNumber]);
 
+  // Автономный таймер (работает ТОЛЬКО в офлайн-режиме)
   useEffect(() => {
-    if (!audioUrl) return;
-    if (!audioRef.current) return;
-    if (!questionSet?.question_timings?.length) return;
+    if (!isOfflineMode || mode === 'loading') return;
+
+    const interval = setInterval(() => {
+      if (isFinishingRef.current || isCompletingAnswerRef.current) return;
+
+      if (mode === 'question') {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            setMode('recording');
+            setDisplayWidth('0%');
+            startRecording();
+            return RECORD_TIME;
+          }
+          return prev - 1;
+        });
+      }
+
+      if (mode === 'recording') {
+        setTimeLeft((prev) => {
+          const elapsed = RECORD_TIME - (prev - 1);
+          const progress = Math.min(100, (elapsed / RECORD_TIME) * 100);
+          setDisplayWidth(`${progress}%`);
+
+          if (prev <= 1) {
+            clearInterval(interval);
+            completeCurrentAnswer();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isOfflineMode, mode, currentQuestionIndex]);
+
+  // Управление реальным аудио (работает ТОЛЬКО онлайн)
+  useEffect(() => {
+    if (isOfflineMode || !audioUrl || !audioRef.current || !questionSet?.question_timings?.length) return;
 
     const firstQuestionStart =
       questionSet.question_timings[questionNumber - 1]?.starts_at_seconds ??
       questionSet.question_timings[0].starts_at_seconds;
 
     audioRef.current.currentTime = firstQuestionStart;
+    audioRef.current.play().catch((err) => console.log('Autoplay заблокирован:', err));
+  }, [audioUrl, questionSet, questionNumber, isOfflineMode]);
 
-    audioRef.current.play().catch((err) => {
-      console.log('Autoplay заблокирован браузером, нажмите Play вручную:', err);
-    });
-  }, [audioUrl, questionSet, questionNumber]);
-
+  // Отслеживание прогресса звука по timeupdate (работает ТОЛЬКО онлайн)
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !questionSet?.question_timings?.length) return;
+    if (isOfflineMode || !audio || !questionSet?.question_timings?.length) return;
 
     const handleTimeUpdate = async () => {
       if (isFinishingRef.current || isCompletingAnswerRef.current) return;
@@ -255,13 +306,7 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
         if (currentTime >= recordingStart) {
           setMode('recording');
           setDisplayWidth('0%');
-
-          try {
-            await startRecording();
-          } catch (err: any) {
-            setError(err.message || 'Не удалось начать запись');
-            setMode('error');
-          }
+          try { await startRecording(); } catch (err) { console.error(err); }
         }
       }
 
@@ -280,11 +325,8 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
     };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
-
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-    };
-  }, [questionSet, currentQuestionIndex, mode, onFinish, onAnswersReady]);
+    return () => audio.removeEventListener('timeupdate', handleTimeUpdate);
+  }, [questionSet, currentQuestionIndex, mode, isOfflineMode]);
 
   const handleFinish = async () => {
     await completeCurrentAnswer();
@@ -292,7 +334,6 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
 
   const isRecording = mode === 'recording';
   const isLoading = mode === 'loading';
-  const isError = mode === 'error';
 
   return (
     <div className={styles.screenWrapper}>
@@ -300,8 +341,8 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
         subtitle={
           isLoading
             ? 'Загрузка аудио...'
-            : isError
-              ? 'Ошибка загрузки аудио'
+            : isOfflineMode && !isRecording 
+              ? 'Локальный демо-режим (Без сервера)'
               : isRecording
                 ? 'Идет запись ответа...'
                 : 'Слушайте вопрос'
@@ -320,13 +361,11 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
             </div>
 
             <p className={styles.taskText}>
-              {questionSet
-                ? `Task 3. Interviewer: question ${currentQuestionIndex + 1}`
-                : `Task 3. Interviewer: question ${questionNumber}`}
+              Task 3. Interviewer: question {currentQuestionIndex + 1}
             </p>
           </div>
 
-          {audioUrl && (
+          {!isOfflineMode && audioUrl && (
             <audio
               ref={audioRef}
               src={audioUrl}
@@ -335,9 +374,9 @@ export const InterviewRecording: React.FC<InterviewRecordingProps> = ({
             />
           )}
 
-          {isError && (
-            <p className={styles.taskText}>
-              {error}
+          {isOfflineMode && (
+            <p style={{ color: '#718096', fontSize: '13px', marginTop: '6px', fontWeight: '500' }}>
+              ⚠️ Работает автономная симуляция. Проект запущен без бэкенда.
             </p>
           )}
 

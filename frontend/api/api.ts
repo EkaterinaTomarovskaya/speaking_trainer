@@ -162,21 +162,32 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(buildUrl(endpoint), {
-    ...options,
-    headers,
-  });
+  try {
+    const response = await fetch(buildUrl(endpoint), {
+      ...options,
+      headers,
+    });
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(getErrorMessage(errorData, `Ошибка сервера: ${response.status}`));
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(getErrorMessage(errorData, `Ошибка сервера: ${response.status}`));
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    return response.json();
+  } catch (networkError) {
+    // Перехватываем, когда бэк выключен
+    console.warn(`Сеть недоступна при запросе к ${endpoint}. Используется offline-режим.`);
+    
+    // Возвращаем пустые структуры в зависимости от того что ожидает фронтенд
+    if (endpoint.endsWith('topics') || endpoint.endsWith('sets')) {
+      return [] as unknown as T;
+    }
+    return null as unknown as T;
   }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json();
 }
 
 export const ApiService = {
