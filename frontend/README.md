@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🗣️ Speaking Trainer — Frontend Application
 
-## Getting Started
+Веб-приложение для подготовки к устной части ЕГЭ по английскому языку. Система имитирует реальный экзамен: позволяет ученикам проходить интерактивные интервью с кастомными таймерами, проверять аудиооборудование, записывать свои ответы и получать мгновенную оценку от искусственного интеллекта с разбором по официальным критериям ЕГЭ.
 
-First, run the development server:
+## 🛠 Стек технологий
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Next.js 16** — фреймворк на базе React 19 с использованием App Router.
+- **TypeScript** — строгая типизация интерфейсов, состояний и ответов API.
+- **CSS Modules** — изолированные локальные стили для компонентов.
+- **Fetch API** — встроенный сетевой слой для взаимодействия с API бэкенда.
+- **Lucide React** — библиотека легковесных SVG-иконок.
+
+---
+
+## ✨ Ключевые возможности интерфейса
+
+- 🎙 **Проверка оборудования:** Экран валидации доступа к микрофону (`MicCheckScreen`) перед началом симуляции для предотвращения технических сбоев.
+- ⏳ **Интерактивный симулятор:** Пошаговый сценарий интервью с автоматическим переключением вопросов и кастомными таймерами обратного отсчета (на подготовку и ответ).
+- 🔄 **Потоковая запись и отправка:** Запись голоса пользователя прямо в браузере, автоматическая сборка аудиофайла и отправка на бэкенд через `multipart/form-data`.
+- 📊 **Экран результатов:** Интуитивно понятное отображение текстовых рекомендаций и баллов, разбитых по официальным критериям ЕГЭ (РКЗ, организация, языковое оформление).
+- 🔌 **Отказоустойчивый Offline-режим:** Если локальный бэкенд не запущен, сетевой клиент перехватывает ошибки связи и переводит приложение в автономный режим. 
+
+---
+
+## 📂 Структура проекта
+
+```text
+frontend/
+├── api/                 # Централизованный клиент для Backend API (методы, роуты)
+├── src/
+│   ├── app/            # Страницы и роутинг Next.js (App Router)
+│   ├── components/     # Переиспользуемые UI-компоненты (кнопки, таймеры, карточки)
+│   ├── screen/         # Изолированные экраны сценария (MicCheck, InterviewRecording)
+│   ├── lib/            # Сетевые утилиты, хелперы и конфигурации
+│   └── theme/          # Цветовые токены и локальный fallback список тем
+├── public/asserts/      # Статические изображения для обложек экзаменационных тем
+├── package.json         # Зависимости и npm-скрипты
+└── tsconfig.json        # Конфигурация TypeScript
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Установка и запуск
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+# Установить зависимости
+npm install
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Режим разработки
+npm run dev
 
-## Learn More
+# Сборка для продакшена
+npm run build
 
-To learn more about Next.js, take a look at the following resources:
+# Запуск продакшен-сборки
+npm start
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Приложение запустится на [http://localhost:3000](http://localhost:3000).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Взаимодействие с бэкендом
 
-## Deploy on Vercel
+Фронтенд обращается к Python-серверу из папки `server/` для обработки речи и генерации заданий. Убедитесь, что сервер запущен перед стартом фронтенда.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Contact
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Please email me at: katya.tomarovskaya@gmail.com for any questions or feedback.
