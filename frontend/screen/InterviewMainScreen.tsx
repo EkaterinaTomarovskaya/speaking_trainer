@@ -19,7 +19,6 @@ import { AuthScreen } from './LoginScreen';
 import { RegisterScreen } from './RegisterScreen';
 import { InterviewResultsScreen } from './InterviewResultsScreen';
 import { InterviewQuestionResultScreen } from './InterviewQuestionResultScreen';
-import styles from './InterviewMainScreen.module.css';
 import { ApiService, UserProfile } from '../api/api';
 
 type Screen =
@@ -78,7 +77,7 @@ function renderScreen(screen: Screen, p: ScreenProps) {
           filteredTopics={p.filteredTopics}
           searchQuery={p.searchQuery}
           onSearchChange={p.onSearchChange}
-onCardClick={(id) => p.navigateTo('mic-check', id)}
+          onCardClick={(id) => p.navigateTo('mic-check', id)}
           colors={p.colors}
           isMobile={p.isMobile}
           columns={p.columns}
@@ -132,19 +131,19 @@ onCardClick={(id) => p.navigateTo('mic-check', id)}
         />
       );
 
-case 'recording':
-  return (
-    <InterviewRecording
-      colors={p.colors}
-      onFinish={() => p.navigateTo('finish')}
-      onAnswersReady={(ids) => {
-        p.setAnswerIds(ids);
-        sessionStorage.setItem('answerIds', JSON.stringify(ids));
-      }}
-      questionNumber={1}
-      topicTitle={p.selectedTopic}
-    />
-  );
+    case 'recording':
+      return (
+        <InterviewRecording
+          colors={p.colors}
+          onFinish={() => p.navigateTo('finish')}
+          onAnswersReady={(ids) => {
+            p.setAnswerIds(ids);
+            sessionStorage.setItem('answerIds', JSON.stringify(ids));
+          }}
+          questionNumber={1}
+          topicTitle={p.selectedTopic}
+        />
+      );
 
     case 'finish':
       return (
@@ -169,15 +168,15 @@ case 'recording':
       );
 
     case 'question-result': {
-  return (
-    <InterviewQuestionResultScreen
-      colors={p.colors}
-      answerIds={p.answerIds}
-      onBack={() => p.navigateTo('results')}
-      onNext={() => p.navigateTo('topics')}
-    />
-  );
-}
+      return (
+        <InterviewQuestionResultScreen
+          colors={p.colors}
+          answerIds={p.answerIds}
+          onBack={() => p.navigateTo('results')}
+          onNext={() => p.navigateTo('topics')}
+        />
+      );
+    }
 
     case 'auth':
       return (
@@ -262,7 +261,7 @@ export default function InterviewMainScreen() {
         if (data && data.length > 0) {
           const mapped = data.map((t) => ({
             title: t.title,
-  img: `/asserts/${t.title}.jpg`,
+            img: `/asserts/${t.title}.jpg`,
             desc: 'EGE Speaking Practice Topic',
           }));
 
@@ -378,7 +377,11 @@ export default function InterviewMainScreen() {
   };
 
   return (
-    <div className={styles.pageWrapper} data-no-scroll={noScroll}>
+    <div 
+      className={`flex flex-col min-h-screen bg-[#EAF5FF] font-sans ${
+        noScroll ? 'h-screen overflow-hidden' : ''
+      }`}
+    >
       <Header
         colors={colors}
         user={user}
@@ -387,11 +390,13 @@ export default function InterviewMainScreen() {
         onLogoutClick={handleLogout}
       />
 
-      <div className={styles.layout} data-no-scroll={noScroll}>
+      <div className={`flex flex-1 w-full relative ${noScroll ? 'overflow-hidden min-h-0' : ''}`}>
         <div
-          className={styles.sidebarContainer}
-          data-hidden={isSmall && !isSidebarOpen}
-          data-mobile={isSmall}
+          className={`z-[1001] bg-[#F8FAFC] ${
+            isSmall 
+              ? 'fixed top-0 left-0 bottom-0 shadow-[10px_0_20px_rgba(0,0,0,0.1)]' 
+              : 'relative'
+          } ${isSmall && !isSidebarOpen ? 'hidden' : ''}`}
         >
           <Sidebar
             colors={colors}
@@ -401,12 +406,12 @@ export default function InterviewMainScreen() {
         </div>
 
         {isSmall && isSidebarOpen && (
-          <div className={styles.overlay} onClick={() => setIsSidebarOpen(false)} />
+          <div className="fixed inset-0 bg-black/30 z-[1000]" onClick={() => setIsSidebarOpen(false)} />
         )}
 
         {isSmall && (
           <button
-            className={styles.burgerBtn}
+            className="fixed bottom-5 left-5 z-[1002] padding px-5 py-3 bg-[#1D3551] text-white border-none rounded-[30px] cursor-pointer text-base font-semibold shadow-[0_4px_15px_rgba(0,0,0,0.2)]"
             onClick={() => setIsSidebarOpen((prev) => !prev)}
             aria-label={isSidebarOpen ? 'Закрыть меню' : 'Открыть меню'}
           >
@@ -415,10 +420,11 @@ export default function InterviewMainScreen() {
         )}
 
         <main
-          className={styles.main}
-          data-mobile={isMobile}
-          data-internal-scroll={internalScroll}
-          data-no-scroll={!internalScroll && noScroll}
+          className={`flex-1 transition-opacity duration-200 min-w-0 ${
+            isMobile ? 'px-4 py-[10px]' : 'px-10 py-[25px]'
+          } ${internalScroll ? 'overflow-y-auto flex flex-col min-h-0' : ''} ${
+            !internalScroll && noScroll ? 'overflow-hidden flex flex-col min-h-0' : ''
+          }`}
         >
           {currentScreen === 'auth' || currentScreen === 'register' ? (
             renderScreen(currentScreen, screenProps)
