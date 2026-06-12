@@ -1,6 +1,6 @@
 export const TOPICS = [
   { 
-    title: "Man and the Environment", 
+    title: "The Environment", 
     img: "/asserts/Environment.png", 
     desc: "Nature, ecology, and environmental protection. Natural disasters, urban versus rural life, and how humans interact with the planet." 
   },

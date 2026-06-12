@@ -2,8 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { ThemeColors } from '../theme/colors';
 import { CountdownCircle } from '../components/CountdownCircle';
-import { ScreenHeader, whiteSheetStyle } from './ScreenHeader';
-import styles from './InterviewCountdown.module.css';
+import { ScreenHeader } from './ScreenHeader';
 
 interface InterviewProcessProps {
   colors: ThemeColors;
@@ -27,14 +26,28 @@ export const InterviewProcess: React.FC<InterviewProcessProps> = ({
   }, [seconds, onFinish]);
 
   return (
-    <div className={styles.screenWrapper}>
+    <div className="w-full min-h-screen flex flex-col">
       <ScreenHeader subtitle="Начало тестирования" subtitleColor={colors.activeText} />
 
-      <div style={whiteSheetStyle}>
-        <div className={styles.card}>
-          <div className={styles.countdownBox}>
-            <h2 className={styles.title}>Be ready for the test</h2>
-            <div className={styles.circleWrapper}>
+      <div
+        className="rounded-[24px] p-10 flex-1 flex flex-col items-center justify-start"
+        style={{ 
+          backgroundColor: '#f1f8ff', 
+          boxShadow: '0 10px 30px rgba(0,0,0,0.04)' 
+        }}
+      >
+        <div 
+          className="rounded-[24px] px-6 py-[40px] shadow-[0_4px_20px_rgba(0,0,0,0.08)] max-w-[1100px] w-full mx-auto flex flex-col items-center justify-center"          
+          style={{ 
+            backgroundColor: colors.cardBg,
+            transform: 'translateY(30px)'
+          }}
+        >
+          <div className="flex flex-col items-center text-center">
+            <h2 className="text-[24px] text-[#2D3E50] font-semibold m-0 mb-[30px]">
+              Be ready for the test
+            </h2>
+            <div className="flex justify-center items-center">
               <CountdownCircle
                 seconds={seconds}
                 totalSeconds={COUNTDOWN_SECONDS}
@@ -46,39 +59,4 @@ export const InterviewProcess: React.FC<InterviewProcessProps> = ({
       </div>
     </div>
   );
-};
-
-const cardStyle: React.CSSProperties = {
-  backgroundColor: '#ffffff',
-  borderRadius: '24px',
-  padding: '80px 230px',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.05), 0 1px 8px rgba(0,0,0,0.02)',
-  maxWidth: '1000px',
-  width: '100%',
-  margin: '0 auto',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: '1px solid rgba(0,0,0,0.03)',
-};
-
-const countdownBoxStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  textAlign: 'center',
-};
-
-const countdownTitleStyle: React.CSSProperties = {
-  fontSize: '24px',
-  marginBottom: '30px',
-  color: '#2D3E50',
-  fontWeight: '600',
-};
-
-const circleWrapperStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
 };

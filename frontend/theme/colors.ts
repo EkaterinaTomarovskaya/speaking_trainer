@@ -38,7 +38,7 @@ export const lightTheme: ThemeColors = {
   sidebarActiveBg: '#E2EAF3',     // Голубоватый фон активного пункта
   activeText: baseColors.secondary, // Цвет "Выберите тему"
   titleText: baseColors.primary,   // Цвет заголовков
-  cardBg: '#F1F8FF',
+  cardBg: '#F8FBFF',
   background: '#E5F2FF',          // Светло-голубой фон основного контента
   mutedText: '#64748B',           // Серый текст описания
   border: '#E2E8F0',              // Цвет разделителей
