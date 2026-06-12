@@ -421,7 +421,7 @@ export default function InterviewMainScreen() {
 
         <main
           className={`flex-1 transition-opacity duration-200 min-w-0 ${
-            isMobile ? 'px-4 py-[10px]' : 'px-10 py-[25px]'
+            isMobile ? 'px-[10px] py-[10px]' : 'px-[20px] py-[25px]'
           } ${internalScroll ? 'overflow-y-auto flex flex-col min-h-0' : ''} ${
             !internalScroll && noScroll ? 'overflow-hidden flex flex-col min-h-0' : ''
           }`}
