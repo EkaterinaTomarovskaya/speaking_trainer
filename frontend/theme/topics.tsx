@@ -1,3 +1,4 @@
+//когда бек не работает
 export const TOPICS = [
   { 
     title: "The Environment", 
