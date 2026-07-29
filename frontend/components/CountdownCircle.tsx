@@ -26,7 +26,7 @@ export const CountdownCircle: React.FC<CountdownCircleProps> = ({
   return (
     <div style={styles.container}>
       <svg width={SIZE} height={SIZE} style={styles.svg}>
-        {/* Фоновый круг — серый, всегда полный */}
+        {/* Фоновый круг серый, всегда полный */}
         <circle
           cx={CENTER}
           cy={CENTER}
@@ -35,7 +35,7 @@ export const CountdownCircle: React.FC<CountdownCircleProps> = ({
           stroke="#E2E8F0"
           strokeWidth={STROKE_WIDTH}
         />
-        {/* Активный круг — убывает по мере отсчёта */}
+        {/* Активный круг убывает по мере отсчёта */}
         <circle
           cx={CENTER}
           cy={CENTER}
